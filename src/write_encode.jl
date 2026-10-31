@@ -1359,7 +1359,11 @@ function _chunkstatistics(chunk::_ChunkWriter)
     if !chunk.found || length(chunk.min) > limit || length(chunk.max) > limit
         return Metadata.Statistics(null_count=chunk.nulls, nan_count=nans)
     end
-    return Metadata.Statistics(null_count=chunk.nulls, min_value=chunk.min,
+    # Readers before parquet-mr 1.10 prune on the deprecated `min`/`max` only, which
+    # parquet-cpp fills for signed orders (never for byte arrays or unsigned integers).
+    legacy = chunk.leaf.order in (_ORDER_SIGNED, _ORDER_FLOAT, _ORDER_BOOLEAN)
+    return Metadata.Statistics(min=legacy ? chunk.min : nothing,
+        max=legacy ? chunk.max : nothing, null_count=chunk.nulls, min_value=chunk.min,
         max_value=chunk.max, is_min_value_exact=true, is_max_value_exact=true,
         nan_count=nans)
 end

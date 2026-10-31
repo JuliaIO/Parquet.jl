@@ -108,9 +108,10 @@ function wsieeekey(bits::T) where {T<:Union{UInt16,UInt32,UInt64}}
     return iszero(bits & sign) ? bits | sign : ~bits
 end
 
+# The deprecated `min`/`max` repeat the bounds for signed orders and are absent otherwise.
 function wsassertmodern(statistics::WSMD.Statistics)
-    @test statistics.min === nothing
-    @test statistics.max === nothing
+    @test statistics.min === nothing || statistics.min == statistics.min_value
+    @test statistics.max === nothing || statistics.max == statistics.max_value
     if statistics.min_value === nothing
         @test statistics.max_value === nothing
         @test statistics.is_min_value_exact === nothing
@@ -502,4 +503,21 @@ end
     top = repeat("\U10ffff", 20)
     index = wspageindex(Parquet._encodefile((x=[top],); statistics=true), 1, 1)
     @test only(index.max_values) == codeunits(top)
+end
+
+@testset "deprecated min/max accompany signed, float, and boolean bounds" begin
+    table = (i=Int64[3, -1, 2], u=UInt32[3, 1, 2], f=[1.5, -2.5, 0.0], b=[true, false, true],
+        s=["b", "a", "c"], d=[Date(2024), Date(2023), Date(2025)],
+        dec=Parquet.Decimal[Parquet.Decimal(12, 1), Parquet.Decimal(-3, 1), Parquet.Decimal(0, 1)])
+    metadata = wsmetadata(Parquet._encodefile(table; statistics=true))
+    for (column, legacy) in zip(1:length(table), (true, false, true, true, false, true, true))
+        statistics = wsstats(metadata, 1, column)
+        @test statistics.min_value !== nothing && statistics.max_value !== nothing
+        if legacy
+            @test statistics.min == statistics.min_value
+            @test statistics.max == statistics.max_value
+        else
+            @test statistics.min === nothing && statistics.max === nothing
+        end
+    end
 end
