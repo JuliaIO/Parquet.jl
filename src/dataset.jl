@@ -86,7 +86,8 @@ function _dataset(inputs::Vector{Any}, paths::Vector{Union{Nothing,String}}, bas
         offset=nothing, scan::Union{Nothing,Tables.Scan}=nothing,
         ntasks::Integer=Threads.nthreads(), stringtype::Type=DataStrings.DataString,
         int96::Type=Dates.Nanosecond, checksum::Bool=false, limits::Limits=Limits(),
-        budget::_ByteBudget=_ByteBudget(limits))
+        budget::_ByteBudget=_ByteBudget(limits), unknown...)
+    _checkreadkeywords(unknown)
     ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, got $ntasks"))
     partitioning in (:hive, nothing) || throw(ArgumentError(
         "partitioning must be :hive or nothing, got $(repr(partitioning))"))
@@ -817,7 +818,12 @@ function _rebasepayloads!(payloads::Vector{DataStrings.StringPayload},
     return buffers
 end
 
-Table(ds::Dataset) = _readdataset(ds)
+function Table(ds::Dataset; kw...)
+    isempty(kw) || throw(ArgumentError("Parquet.Table(dataset) reads with the keywords " *
+        "the Parquet.Dataset was opened with; pass $(join(keys(kw), ", ")) to " *
+        "Parquet.Dataset"))
+    return _readdataset(ds)
+end
 
 ## Row groups: iteration, length, and indexing
 

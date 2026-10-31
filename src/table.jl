@@ -563,6 +563,21 @@ function _readplan(metadata::Metadata.FileMetaData, schema::Schema, scan, ntasks
         colmetadata)
 end
 
+# pyarrow's, Polars', and Parquet.jl 0.8's names for read keywords, for the
+# unknown-keyword error.
+const _READ_KEYWORD_HINTS = Dict(:columns => "use `select`", :filters => "use `filter`",
+    :n_rows => "use `limit`", :nrows => "use `limit`", :rows => "use `offset` and `limit`",
+    :use_threads => "use `ntasks`",
+    :compression => "a write keyword; reads use each column chunk's codec")
+
+const _READ_KEYWORDS = "select, drop, filter, limit, offset, scan, ntasks, stringtype, " *
+    "int96, checksum, and limits, plus partitioning for datasets"
+
+# Throws for the keywords a read function slurped into `unknown`; behind `_barrier`, as
+# for write keywords.
+_checkreadkeywords(unknown) = isempty(unknown) || _barrier(_unknownkeywords, "read",
+    collect(keys(unknown)), _READ_KEYWORD_HINTS, _READ_KEYWORDS)
+
 """
     Parquet.File(source; select=nothing, drop=nothing, filter=nothing, limit=nothing,
                  offset=nothing, scan=nothing, ntasks=Threads.nthreads(),
@@ -598,7 +613,8 @@ function File(input; select=nothing, drop=nothing, filter=nothing, limit=nothing
         offset=nothing, scan::Union{Nothing,Tables.Scan}=nothing,
         ntasks::Integer=Threads.nthreads(), stringtype::Type=DataStrings.DataString,
         int96::Type=Dates.Nanosecond, checksum::Bool=false, limits::Limits=Limits(),
-        budget::_ByteBudget=_ByteBudget(limits))
+        budget::_ByteBudget=_ByteBudget(limits), unknown...)
+    _checkreadkeywords(unknown)
     return _openfile(input, nothing; select=select, drop=drop, filter=filter, limit=limit,
         offset=offset, scan=scan, ntasks=ntasks, stringtype=stringtype, int96=int96,
         checksum=checksum, limits=limits, budget=budget)
@@ -847,7 +863,8 @@ function Table(input; select=nothing, drop=nothing, filter=nothing, limit=nothin
         offset=nothing, scan::Union{Nothing,Tables.Scan}=nothing,
         ntasks::Integer=Threads.nthreads(), stringtype::Type=DataStrings.DataString,
         int96::Type=Dates.Nanosecond, checksum::Bool=false, partitioning=:hive,
-        limits::Limits=Limits())
+        limits::Limits=Limits(), unknown...)
+    _checkreadkeywords(unknown)
     budget = _ByteBudget(limits)
     # A dataset's files are read with types known only at run time.
     _isdataset(input) && return _barrier(_readdataset, _barrier(Dataset, input;
@@ -862,6 +879,11 @@ function Table(input; select=nothing, drop=nothing, filter=nothing, limit=nothin
     finally
         close!(file)
     end
+end
+
+function Table(source, sink::Type; kw...)
+    throw(ArgumentError("Parquet.Table(source) returns the table itself; to read into a " *
+        "$sink, use Parquet.read(source, $sink)"))
 end
 
 # Whether `Table` reads `input` as a dataset: a directory, a glob pattern, or a vector of

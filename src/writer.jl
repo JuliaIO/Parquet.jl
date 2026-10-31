@@ -35,21 +35,26 @@ function _writepagesize(value)
 end
 
 # pyarrow's and Polars' names for write keywords, for the unknown-keyword error.
-const _WRITE_KEYWORD_ALIASES = Dict(:compression => :compress,
-    :compression_level => :compresslevel, :row_group_size => :rowgroupsize,
-    :use_dictionary => :dictionary, :data_page_size => :pagesize,
-    :data_page_version => :pageversion, :write_statistics => :statistics,
-    :write_page_index => :pageindex, :partition_cols => :partitionby,
-    :partition_by => :partitionby)
+const _WRITE_KEYWORD_HINTS = Dict(:compression => "use `compress`",
+    :compression_level => "use `compresslevel`", :row_group_size => "use `rowgroupsize`",
+    :use_dictionary => "use `dictionary`", :data_page_size => "use `pagesize`",
+    :data_page_version => "use `pageversion`", :write_statistics => "use `statistics`",
+    :write_page_index => "use `pageindex`", :partition_cols => "use `partitionby`",
+    :partition_by => "use `partitionby`")
 
-@noinline function _unknownwritekeywords(names)
-    listed = join((haskey(_WRITE_KEYWORD_ALIASES, name) ?
-        "`$name` (use `$(_WRITE_KEYWORD_ALIASES[name])`)" : "`$name`" for name in names), ", ")
-    throw(ArgumentError("unknown write keyword$(length(names) == 1 ? "" : "s") $listed. " *
-        "The keywords are compress, compresslevel, dictionary, encoding, bloomfilter, " *
-        "rowgroupsize, pagesize, pageversion, statistics, pageindex, checksum, ntasks, " *
-        "metadata, colmetadata, and limits, plus partitionby and existing for " *
-        "Parquet.write and nullable for Parquet.Writer"))
+const _WRITE_KEYWORDS = "compress, compresslevel, dictionary, encoding, bloomfilter, " *
+    "rowgroupsize, pagesize, pageversion, statistics, pageindex, checksum, ntasks, " *
+    "metadata, colmetadata, and limits, plus partitionby and existing for Parquet.write " *
+    "and nullable for Parquet.Writer"
+
+# An ArgumentError that names the unknown `kind` keywords `names`, with a hint for those
+# in `hints`, and lists the `keywords`.
+@noinline function _unknownkeywords(kind::String, names, hints::Dict{Symbol,String},
+        keywords::String)
+    listed = join(("`$name`" * (haskey(hints, name) ? " ($(hints[name]))" : "")
+        for name in names), ", ")
+    throw(ArgumentError("unknown $kind keyword$(length(names) == 1 ? "" : "s") $listed. " *
+        "The keywords are $keywords"))
 end
 
 function _writeoptions(; compress=:snappy, compresslevel::Union{Nothing,Integer}=nothing,
@@ -61,7 +66,8 @@ function _writeoptions(; compress=:snappy, compresslevel::Union{Nothing,Integer}
         compressionlevel::Union{Nothing,Integer}=nothing, unknown...)
     # Behind `_barrier`: building the message joins strings through code that loading
     # CategoricalArrays invalidates.
-    isempty(unknown) || _barrier(_unknownwritekeywords, collect(keys(unknown)))
+    isempty(unknown) || _barrier(_unknownkeywords, "write", collect(keys(unknown)),
+        _WRITE_KEYWORD_HINTS, _WRITE_KEYWORDS)
     if codec !== nothing
         Base.depwarn("the `codec` keyword is deprecated; use `compress`", :write)
         compress = codec

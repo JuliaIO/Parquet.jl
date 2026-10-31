@@ -1094,6 +1094,37 @@ end
     @test_throws "not both" Parquet.Table(bytes; offset=1, scan=Tables.Scan(limit=1))
 end
 
+@testset "read keyword errors name the keyword and its replacement" begin
+    bytes = take!(Parquet.write(IOBuffer(), (a=[1, 2],)))
+    lake = mktempdir()
+    Parquet.write(joinpath(lake, "x.parquet"), (a=[1],))
+    message = "unknown read keyword `columns` (use `select`). The keywords are select, drop"
+    @test_throws message Parquet.Table(bytes; columns=[:a])
+    @test_throws message Parquet.File(bytes; columns=[:a])
+    @test_throws message Parquet.read(bytes, Tables.columntable; columns=[:a])
+    @test_throws message Parquet.Table(lake; columns=[:a])
+    err = try
+        Parquet.Dataset(lake; columns=[:a])
+    catch e
+        e
+    end
+    @test err isa ArgumentError && startswith(err.msg, message)
+    @test_throws ("unknown read keywords `rows` (use `offset` and `limit`), `use_threads` " *
+        "(use `ntasks`)") Parquet.Table(bytes; rows=1:2, use_threads=false)
+    @test_throws "`filters` (use `filter`)" Parquet.Table(bytes; filters=nothing)
+    @test_throws "`n_rows` (use `limit`)" Parquet.Table(bytes; n_rows=1)
+    @test_throws "`compression` (a write keyword" Parquet.Table(bytes; compression=:zstd)
+    @test_throws "unknown read keyword `partitioning`" Parquet.File(bytes; partitioning=nothing)
+    @test_throws "use Parquet.read(source, NamedTuple)" Parquet.Table(bytes, NamedTuple)
+    dataset = Parquet.Dataset(lake)
+    @test_throws "pass select to Parquet.Dataset" Parquet.Table(dataset; select=[:a])
+    @test_throws ("Parquet.Table(dataset) reads with the keywords the Parquet.Dataset was " *
+        "opened with; pass filter to Parquet.Dataset") Parquet.Table(dataset;
+        filter=Parquet.col(:a) > 0)
+    @test_throws "pass limit to Parquet.Dataset" Parquet.read(dataset, Tables.columntable;
+        limit=1)
+end
+
 @testset "Table and File container conveniences" begin
     path = tempname() * ".parquet"
     Parquet.write(path, (a=[1, 2, 3], b=["x", "y", "z"]); rowgroupsize=2)
