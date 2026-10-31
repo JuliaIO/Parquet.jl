@@ -36,6 +36,12 @@ Tables.istable(::Type{WRDeclaredParts}) = true
 Tables.partitions(table::WRDeclaredParts) = table.parts
 Tables.schema(table::WRDeclaredParts) = Tables.schema(first(table.parts))
 
+# Bytes a compiled single-task write of `table` allocates.
+function wrallocated(table; kw...)
+    Parquet.write(IOBuffer(), table; ntasks=1, kw...)
+    return @allocated Parquet.write(IOBuffer(), table; ntasks=1, kw...)
+end
+
 # A table with DataAPI file and column metadata.
 struct WRMetaTable
     columns::NamedTuple
@@ -333,6 +339,14 @@ end
     # Pooled columns follow `dictionary` and explicit encodings like any other.
     plain = wrmetadata(take!(Parquet.write(IOBuffer(), (pooled=pooled,); dictionary=false)))
     @test plain.row_groups[1].columns[1].meta_data.dictionary_page_offset === nothing
+    # A pool far larger than a row group (small row groups over a high-cardinality column)
+    # is written from its values, at about the cost of the plain column.
+    strings = [string("p", i) for i in 1:200_000]
+    pool = PooledArray(strings)
+    @test wrcolumn(take!(Parquet.write(IOBuffer(), (p=pool,); rowgroupsize=1_000)), :p) ==
+        strings
+    @test wrallocated((p=pool,); rowgroupsize=1_000) <=
+        3 * wrallocated((p=strings,); rowgroupsize=1_000)
 end
 
 @testset "deprecated write keyword names" begin

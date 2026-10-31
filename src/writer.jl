@@ -1199,8 +1199,9 @@ Keywords and defaults (pyarrow's, except `pageindex`, which is on):
   `nothing`. `compresslevel` sets the codec's level.
 - `dictionary=true`: dictionary encoding for each column chunk while its dictionary stays
   below 1 MiB and it makes the chunk's first page smaller; otherwise PLAIN. A pooled
-  column (`DataAPI.refpool`, as in PooledArray and CategoricalArray) writes the pool
-  entries its rows use as the dictionary.
+  column (`DataAPI.refpool`, as in PooledArray and CategoricalArray) whose pool holds at
+  most four entries per row of a row group writes the pool entries its rows use as the
+  dictionary.
 - `encoding=nothing`: an encoding Symbol or string for every column, or a `Pair`,
   `NamedTuple`, or dictionary from column names (or leaf paths or ordinals) to encodings;
   `:dictionary` requests dictionary encoding for a column.

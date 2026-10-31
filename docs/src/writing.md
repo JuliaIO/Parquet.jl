@@ -56,7 +56,8 @@ values; [Type mapping](@ref) lists every type in both directions.
 A column chunk is dictionary encoded while its dictionary stays under 1 MiB and makes the
 chunk's first page smaller; otherwise its values are written PLAIN. A `PooledArray` or
 `CategoricalArray` column writes the pool entries its rows use as the dictionary, without
-hashing its values again.
+hashing its values again, unless the pool holds more than four entries per row of the
+row group.
 
 `encoding` takes a Symbol for every column (`:plain`, `:delta_binary_packed`,
 `:delta_length_byte_array`, `:delta_byte_array`, `:byte_stream_split`, `:rle`, or

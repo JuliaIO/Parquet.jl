@@ -1577,13 +1577,16 @@ end
 
 Encode rows `first:last` of a pooled column with a dictionary of the pool entries those
 rows use, sorted by value. Returns `nothing` when the leaf does not take a dictionary,
-the entries pass _DICTIONARY_LIMIT, or every row is missing; the caller then encodes the
-values directly.
+the pool holds more than four entries per row, the entries pass _DICTIONARY_LIMIT, or
+every row is missing; the caller then encodes the values directly.
 """
 function _encodepooledchunk(leaf::_LeafSpec, column, first::Int, last::Int, convert,
         optional::Bool, name::String, options::_ChunkOptions)
     leaf.encoding === nothing && leaf.dictionary || return nothing
     leaf.order in (_ORDER_FLOAT, _ORDER_FLOAT16) && return nothing
+    # Marking the entries a chunk uses costs O(pool), so a pool far larger than the chunk
+    # (small row groups over a high-cardinality column) encodes from its values instead.
+    length(column.pool) > 4 * (last - first + 1) && return nothing
     chunk = _ChunkWriter(leaf, options, _encodescratch())
     chunk.dictionary === nothing && return nothing
     # The chunk's buffers take the leaf's physical type, known at run time.
