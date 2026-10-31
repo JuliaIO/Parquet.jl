@@ -243,11 +243,6 @@ function _appendvalue!(buffer::_BytesBuffer, value::AbstractVector{UInt8})
     return
 end
 
-function _appendvalue!(buffer::_BytesBuffer, value::Base.CodeUnits)
-    _appendvalue!(buffer, collect(UInt8, value))
-    return
-end
-
 @inline _appendvalue!(buffer::Vector{P}, value) where {P} = push!(buffer, value)
 
 @inline _bytesview(buffer::_BytesBuffer, index::Int) =

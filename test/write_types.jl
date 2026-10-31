@@ -2,6 +2,7 @@ using Test
 using Dates
 import Tables
 using CSV, CategoricalArrays, PooledArrays, SentinelArrays
+using InlineStrings: String15
 import TimeZones
 
 const WTMD = Parquet.Metadata
@@ -45,6 +46,24 @@ function wterror(f)
         return err
     end
     return nothing
+end
+
+# Bytes allocated by a compiled single-task write of `table`.
+function wtallocated(table)
+    wtwrite(table; ntasks=1)
+    return @allocated wtwrite(table; ntasks=1)
+end
+
+@testset "strings of every type append without per-value allocation" begin
+    strings = [string("value-", i) for i in 1:100_000]
+    inline = String15.(strings)
+    views = [SubString(s, 1, ncodeunits(s) - 1) for s in inline]
+    @test wtvalues(wtwrite((s=inline,)), :s) == strings
+    @test wtvalues(wtwrite((s=views,)), :s) == [s[1:(end - 1)] for s in strings]
+    @test wtvalues(wtwrite((s=[SubString(s, 1) for s in strings],)), :s) == strings
+    base = wtallocated((s=strings,))
+    @test wtallocated((s=inline,)) <= 2 * base
+    @test wtallocated((s=views,)) <= 2 * base
 end
 
 @testset "write Durations timestamps" begin
