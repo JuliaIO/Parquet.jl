@@ -5,6 +5,9 @@
 const _PAGE_ROW_LIMIT = 20_000
 # ... and a chunk stops dictionary encoding once its dictionary exceeds this many bytes.
 const _DICTIONARY_LIMIT = 1024 * 1024
+# Scratch byte buffers larger than this (or than twice the page size) are reallocated when
+# emptied, so one huge value does not keep its page buffers for the task's lifetime.
+const _SHRINK_BYTES = 16 * 1024 * 1024
 # Byte-array ColumnIndex bounds longer than this are truncated (parquet-mr's default).
 const _INDEX_BOUND_BYTES = 64
 
@@ -144,14 +147,19 @@ _BytesBuffer(prefixed::Bool, width::Int, maxlength::Int) =
     throw(LimitError(:string_bytes, Int64(length), Int64(buffer.maxlength)))
 end
 
-function _resetbuffer!(buffer::_BytesBuffer)
-    empty!(buffer.data)
+function _resetbuffer!(buffer::_BytesBuffer, shrink::Int=typemax(Int))
+    _emptied!(buffer.data, shrink)
     empty!(buffer.starts)
     empty!(buffer.lengths)
     return buffer
 end
 
-_resetbuffer!(buffer::Vector) = empty!(buffer)
+_resetbuffer!(buffer::Vector, ::Int=0) = empty!(buffer)
+
+# Empties a scratch buffer, giving its memory back when it holds more than `shrink` bytes.
+function _emptied!(buffer::Vector{UInt8}, shrink::Int)
+    return length(buffer) > shrink ? sizehint!(empty!(buffer), 0) : empty!(buffer)
+end
 _buffercount(buffer::_BytesBuffer) = length(buffer.starts)
 _buffercount(buffer::Vector) = length(buffer)
 _bufferbytes(buffer::_BytesBuffer) = length(buffer.data)
@@ -753,6 +761,8 @@ struct _ChunkOptions
     statistics::Bool
     pageindex::Bool
     statlimit::Int64
+    # Scratch byte buffers above this many bytes give their memory back when emptied.
+    shrink::Int
     limits::Limits
 end
 
@@ -886,14 +896,14 @@ function _scratchdictionary(scratch::_EncodeScratch, values)
     return _resetdictionary!(dictionary)
 end
 
-function _resetdictionary!(dictionary::_NumberDictionary)
+function _resetdictionary!(dictionary::_NumberDictionary, ::Int=0)
     empty!(dictionary.values)
     _resetslots!(dictionary)
     return dictionary
 end
 
-function _resetdictionary!(dictionary::_BytesDictionary)
-    _resetbuffer!(dictionary.entries)
+function _resetdictionary!(dictionary::_BytesDictionary, shrink::Int=typemax(Int))
+    _resetbuffer!(dictionary.entries, shrink)
     empty!(dictionary.hashes)
     _resetslots!(dictionary)
     return dictionary
@@ -963,7 +973,7 @@ function _encodepagevalues!(chunk::_ChunkWriter)
         if length(body) + _dictionarybytes(dictionary) >= _bufferbytes(values)
             # The dictionary does not pay for itself on this page; write the chunk PLAIN.
             chunk.state = _DICT_OFF
-            _resetdictionary!(dictionary)
+            _resetdictionary!(dictionary, chunk.options.shrink)
             empty!(body)
             _plainpayload!(body, values)
             return body, Metadata.Encoding.PLAIN
@@ -1170,9 +1180,12 @@ function _flushpage!(chunk::_ChunkWriter, rows::Int, firstrow::Int)
     chunk.nulls += nulls
     chunk.uncompressed += length(headerbytes) + uncompressed
     chunk.hashes === nothing || _addhashes!(chunk.hashes, chunk.values)
-    _resetbuffer!(chunk.values)
+    _resetbuffer!(chunk.values, options.shrink)
     empty!(chunk.definitions)
     empty!(chunk.repetitions)
+    _emptied!(chunk.body, options.shrink)
+    _emptied!(page, options.shrink)
+    _emptied!(chunk.compressed, options.shrink)
     return
 end
 

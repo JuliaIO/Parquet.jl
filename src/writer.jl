@@ -95,7 +95,9 @@ function _writeoptions(; compress=:snappy, compresslevel::Union{Nothing,Integer}
     chunk = _ChunkOptions(codecvalue, level, encoder, version === :v2,
         target === nothing ? typemax(Int) : Int(min(target, typemax(Int))),
         target === nothing ? typemax(Int) : _PAGE_ROW_LIMIT, checksum, statistics,
-        pageindex, statlimit, limits)
+        pageindex, statlimit,
+        target === nothing ? typemax(Int) : max(_SHRINK_BYTES, 2 * Int(min(target, typemax(Int) >> 1))),
+        limits)
     return _WriteOptions(chunk, rowgroupsize === nothing ? nothing : Int(rowgroupsize),
         dictionary, encoding, bloomfilter, Int(ntasks), nullable, metadata, colmetadata,
         limits)
