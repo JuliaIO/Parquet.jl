@@ -48,12 +48,14 @@ Parquet.Table(path; stringtype=String).zone
 
 `select` and `drop` choose columns (names, indices, a regex, a vector of them, or a
 function `(i, name) -> Bool` as in CSV.jl), `filter` keeps the rows where a predicate is
-`true`, and `limit` caps the row count. Only the columns a read selects or filters on are
-decoded, so a column this package cannot decode can be dropped to read the rest.
+`true`, `offset` skips that many of those rows, and `limit` caps the row count. Only the
+columns a read selects or filters on are decoded, so a column this package cannot decode
+can be dropped to read the rest.
 Ranged sources may fetch nearby unselected bytes together with selected chunks.
 
 ```@example reading
-subset = Parquet.Table(path; select=[:id, :fare], filter=Parquet.col(:fare) > 10, limit=2)
+subset = Parquet.Table(path; select=[:id, :fare], filter=Parquet.col(:fare) > 10,
+    offset=1, limit=2)
 Tables.columntable(subset)
 ```
 
@@ -83,7 +85,7 @@ decodes the filter columns first and the other columns only for the rows that ma
 `limit` decodes only the row groups and pages it reaches. Skipping never changes the
 result: the filter still runs on every row that is read.
 
-For renames or an offset, pass a `Tables.Scan` as `scan` instead of the keywords:
+For renames, pass a `Tables.Scan` as `scan` instead of the keywords:
 
 ```@example reading
 renamed = Parquet.Table(path; scan=Tables.Scan(select=(:id, :fare => :amount), offset=1,

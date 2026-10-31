@@ -71,8 +71,7 @@ function read_parquet(path; rows::Union{Nothing,AbstractUnitRange}=nothing,
         "`Parquet.Table(path; kwargs...)` instead.", :read_parquet)
     use_threads === nothing ||
         (kwargs = (; kwargs..., ntasks=use_threads ? Threads.nthreads() : 1))
-    rows === nothing ||
-        (kwargs = (; kwargs..., scan=Tables.Scan(offset=first(rows) - 1, limit=length(rows))))
+    rows === nothing || (kwargs = (; kwargs..., offset=first(rows) - 1, limit=length(rows)))
     return Table(path; kwargs...)
 end
 export read_parquet

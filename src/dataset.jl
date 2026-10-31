@@ -17,7 +17,7 @@ end
 
 """
     Parquet.Dataset(source; partitioning=:hive, select=nothing, drop=nothing,
-                    filter=nothing, limit=nothing, scan=nothing,
+                    filter=nothing, limit=nothing, offset=nothing, scan=nothing,
                     ntasks=Threads.nthreads(), stringtype=DataString,
                     int96=Dates.Nanosecond, checksum=false, limits=Parquet.Limits())
 
@@ -83,13 +83,14 @@ end
 # directories below `base`.
 function _dataset(inputs::Vector{Any}, paths::Vector{Union{Nothing,String}}, base;
         partitioning=:hive, select=nothing, drop=nothing, filter=nothing, limit=nothing,
-        scan::Union{Nothing,Tables.Scan}=nothing, ntasks::Integer=Threads.nthreads(),
-        stringtype::Type=DataStrings.DataString, int96::Type=Dates.Nanosecond,
-        checksum::Bool=false, limits::Limits=Limits(), budget::_ByteBudget=_ByteBudget(limits))
+        offset=nothing, scan::Union{Nothing,Tables.Scan}=nothing,
+        ntasks::Integer=Threads.nthreads(), stringtype::Type=DataStrings.DataString,
+        int96::Type=Dates.Nanosecond, checksum::Bool=false, limits::Limits=Limits(),
+        budget::_ByteBudget=_ByteBudget(limits))
     ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, got $ntasks"))
     partitioning in (:hive, nothing) || throw(ArgumentError(
         "partitioning must be :hive or nothing, got $(repr(partitioning))"))
-    request = _scanrequest(select, drop, filter, limit, scan)
+    request = _scanrequest(select, drop, filter, limit, offset, scan)
     _ReadOptions(; int96=int96, stringtype=stringtype)
     keys, values = partitioning === nothing ?
         (String[], [Union{Nothing,String}[] for _ in inputs]) : _hivepartitions(paths, base)

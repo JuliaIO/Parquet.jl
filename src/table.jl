@@ -492,25 +492,25 @@ function _outputcolmetadata(plan::_ReadPlan)
 end
 
 # The scan the read keywords ask for: `nothing` for a whole-file read, the `scan`, or for
-# the select/drop/filter/limit keywords a function of the columns' names that returns the
-# scan (`_scanfor`).
-function _scanrequest(select, drop, filter, limit, scan)
+# the select/drop/filter/limit/offset keywords a function of the columns' names that
+# returns the scan (`_scanfor`).
+function _scanrequest(select, drop, filter, limit, offset, scan)
     sugar = select !== nothing || drop !== nothing || filter !== nothing ||
-        limit !== nothing
+        limit !== nothing || offset !== nothing
     if scan !== nothing
-        sugar && throw(ArgumentError("pass `scan` or the select/drop/filter/limit " *
+        sugar && throw(ArgumentError("pass `scan` or the select/drop/filter/limit/offset " *
             "keywords, not both; a Tables.Scan can express all of them"))
         return scan
     end
     sugar || return nothing
     select === nothing || drop === nothing || throw(ArgumentError(
         "pass `select` or `drop`, not both"))
-    # The filter and limit are checked now, before the file is read.
-    Tables.Scan(; filter=filter, limit=limit)
+    # The filter and row window are checked now, before the file is read.
+    Tables.Scan(; filter=filter, limit=limit, offset=offset)
     return names -> begin
         columns = drop === nothing ? _selection(:select, something(select, Tables.All()),
             names) : Tables.Not(_selection(:drop, drop, names))
-        Tables.Scan(; select=columns, filter=filter, limit=limit)
+        Tables.Scan(; select=columns, filter=filter, limit=limit, offset=offset)
     end
 end
 
@@ -565,8 +565,9 @@ end
 
 """
     Parquet.File(source; select=nothing, drop=nothing, filter=nothing, limit=nothing,
-                 scan=nothing, ntasks=Threads.nthreads(), stringtype=DataString,
-                 int96=Dates.Nanosecond, checksum=false, limits=Parquet.Limits())
+                 offset=nothing, scan=nothing, ntasks=Threads.nthreads(),
+                 stringtype=DataString, int96=Dates.Nanosecond, checksum=false,
+                 limits=Parquet.Limits())
     Parquet.File(f::Function, source; kwargs...)
 
 Open a Parquet file and decode its footer, without reading column data. The keywords
@@ -576,9 +577,9 @@ are those of [`Parquet.Table`](@ref) and apply to every table the file yields.
 - Iterating the file yields one `Parquet.Table` per row group, so `file` is its own
   `Tables.partitions`; `length(file)` and `file[i]` give the row groups directly. With a
   filter, row groups whose statistics rule it out are skipped.
-  With both a filter and a `limit` (or a scan `offset`), which row groups contribute
-  is known only while reading, so such a file can be iterated but not indexed.
-- `DataAPI.nrow(file)` is the row count a read returns, after any `limit` or offset;
+  With both a filter and a `limit` or `offset`, which row groups contribute is known
+  only while reading, so such a file can be iterated but not indexed.
+- `DataAPI.nrow(file)` is the row count a read returns, after any `offset` and `limit`;
   with a filter it is known only after reading, so it is an `ArgumentError`.
 - `DataAPI.metadata(file)` gives the file's key-value metadata and the schema metadata of
   its `ARROW:schema` (the footer's entry wins where both have a key; the `ARROW:schema`
@@ -594,12 +595,13 @@ The do-block form `Parquet.File(source) do file ... end` returns the block's res
 closes the handle when the block finishes or throws, leaving a caller's source open.
 """
 function File(input; select=nothing, drop=nothing, filter=nothing, limit=nothing,
-        scan::Union{Nothing,Tables.Scan}=nothing, ntasks::Integer=Threads.nthreads(),
-        stringtype::Type=DataStrings.DataString, int96::Type=Dates.Nanosecond,
-        checksum::Bool=false, limits::Limits=Limits(), budget::_ByteBudget=_ByteBudget(limits))
+        offset=nothing, scan::Union{Nothing,Tables.Scan}=nothing,
+        ntasks::Integer=Threads.nthreads(), stringtype::Type=DataStrings.DataString,
+        int96::Type=Dates.Nanosecond, checksum::Bool=false, limits::Limits=Limits(),
+        budget::_ByteBudget=_ByteBudget(limits))
     return _openfile(input, nothing; select=select, drop=drop, filter=filter, limit=limit,
-        scan=scan, ntasks=ntasks, stringtype=stringtype, int96=int96, checksum=checksum,
-        limits=limits, budget=budget)
+        offset=offset, scan=scan, ntasks=ntasks, stringtype=stringtype, int96=int96,
+        checksum=checksum, limits=limits, budget=budget)
 end
 
 function File(f::Function, input; kwargs...)
@@ -614,12 +616,12 @@ end
 # A `File`; `cached` is the footer and decoded metadata of an earlier open of the same
 # file, which are reused (a dataset reads each footer once).
 function _openfile(input, cached::Union{Nothing,Tuple{Footer,Metadata.FileMetaData}};
-        select=nothing, drop=nothing, filter=nothing, limit=nothing,
+        select=nothing, drop=nothing, filter=nothing, limit=nothing, offset=nothing,
         scan::Union{Nothing,Tables.Scan}=nothing, ntasks::Integer=Threads.nthreads(),
         stringtype::Type=DataStrings.DataString, int96::Type=Dates.Nanosecond,
         checksum::Bool=false, limits::Limits=Limits(), budget::_ByteBudget=_ByteBudget(limits))
     ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, got $ntasks"))
-    request = _scanrequest(select, drop, filter, limit, scan)
+    request = _scanrequest(select, drop, filter, limit, offset, scan)
     options = _ReadOptions(; int96=int96, checksum=checksum, stringtype=stringtype)
     owned = !(input isa AbstractSource)
     src = source(input; budget=budget)
@@ -798,9 +800,9 @@ end
 
 """
     Parquet.Table(source; select=nothing, drop=nothing, filter=nothing, limit=nothing,
-                  scan=nothing, ntasks=Threads.nthreads(), stringtype=DataString,
-                  int96=Dates.Nanosecond, checksum=false, partitioning=:hive,
-                  limits=Parquet.Limits())
+                  offset=nothing, scan=nothing, ntasks=Threads.nthreads(),
+                  stringtype=DataString, int96=Dates.Nanosecond, checksum=false,
+                  partitioning=:hive, limits=Parquet.Limits())
 
 Read a Parquet file from a path, a byte vector, an `IO`, or a
 [`Parquet.AbstractSource`](@ref) into Tables.jl columns. The table owns its columns: a
@@ -816,9 +818,10 @@ dataset's partition columns (`partitioning`).
   for example `filter=Parquet.col(:fare) > 10`. Row groups and pages that statistics,
   page indexes, bloom filters, or dictionary pages show cannot match are skipped, and
   the columns not filtered on are decoded only for the rows that match.
-- `limit` keeps at most that many (filtered) rows; only the pages it reaches are decoded.
-- `scan` takes a full `Tables.Scan` (renames, offset, `validate`) instead of the keywords
-  above. Type overrides are not supported.
+- `offset` skips that many (filtered) rows, and `limit` keeps at most that many of the
+  rest; only the pages they reach are decoded.
+- `scan` takes a full `Tables.Scan` (renames, `validate`) instead of the keywords above.
+  Type overrides are not supported.
 
 Only the columns a read selects or filters on are decoded; the column chunks of every
 other column are skipped. The result keeps their stored Parquet schema (renamed), so
@@ -841,17 +844,18 @@ Polars, and DuckDB do not. Parquet.jl 0.x wrote a CRC of 0 for every page, so ze
 CRCs in its files are not checked.
 """
 function Table(input; select=nothing, drop=nothing, filter=nothing, limit=nothing,
-        scan::Union{Nothing,Tables.Scan}=nothing, ntasks::Integer=Threads.nthreads(),
-        stringtype::Type=DataStrings.DataString, int96::Type=Dates.Nanosecond,
-        checksum::Bool=false, partitioning=:hive, limits::Limits=Limits())
+        offset=nothing, scan::Union{Nothing,Tables.Scan}=nothing,
+        ntasks::Integer=Threads.nthreads(), stringtype::Type=DataStrings.DataString,
+        int96::Type=Dates.Nanosecond, checksum::Bool=false, partitioning=:hive,
+        limits::Limits=Limits())
     budget = _ByteBudget(limits)
     # A dataset's files are read with types known only at run time.
     _isdataset(input) && return _barrier(_readdataset, _barrier(Dataset, input;
         partitioning=partitioning, select=select, drop=drop, filter=filter, limit=limit,
+        offset=offset, scan=scan, ntasks=ntasks, stringtype=stringtype, int96=int96,
+        checksum=checksum, limits=limits, budget=budget), budget)::Table
+    file = File(input; select=select, drop=drop, filter=filter, limit=limit, offset=offset,
         scan=scan, ntasks=ntasks, stringtype=stringtype, int96=int96, checksum=checksum,
-        limits=limits, budget=budget), budget)::Table
-    file = File(input; select=select, drop=drop, filter=filter, limit=limit, scan=scan,
-        ntasks=ntasks, stringtype=stringtype, int96=int96, checksum=checksum,
         limits=limits, budget=budget)
     try
         return _readtable(file, eachindex(file.plan.metadata.row_groups), budget)

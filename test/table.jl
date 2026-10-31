@@ -1075,6 +1075,25 @@ end
     end
 end
 
+@testset "offset skips rows before limit" begin
+    bytes = take!(Parquet.write(IOBuffer(), (a=collect(1:10), b=[isodd(i) for i in 1:10]);
+        rowgroupsize=4))
+    @test Parquet.Table(bytes; offset=3).a == 4:10
+    @test Parquet.Table(bytes; offset=3, limit=4).a == 4:7
+    @test Parquet.Table(bytes; offset=20).a == Int[]
+    @test Parquet.Table(bytes; filter=Parquet.col(:a) > 2, offset=2, limit=3).a == 5:7
+    @test Parquet.Table(bytes; select=[:b], offset=8).b == [true, false]
+    @test Parquet.read(bytes, Tables.columntable; offset=9).a == [10]
+    file = Parquet.File(bytes; offset=3, limit=5)
+    @test [part.a for part in file] == [[4], [5, 6, 7, 8]] && DataAPI.nrow(file) == 5
+    close(file)
+    @test Parquet.Table([bytes, bytes]; offset=8, limit=4).a == [9, 10, 1, 2]
+    @test DataAPI.nrow(Parquet.Dataset([bytes, bytes]; offset=15)) == 5
+    @test_throws "offset must be ≥ 0" Parquet.Table(bytes; offset=-1)
+    @test_throws "offset must be ≥ 0" Parquet.Dataset([bytes]; offset=-1)
+    @test_throws "not both" Parquet.Table(bytes; offset=1, scan=Tables.Scan(limit=1))
+end
+
 @testset "Table and File container conveniences" begin
     path = tempname() * ".parquet"
     Parquet.write(path, (a=[1, 2, 3], b=["x", "y", "z"]); rowgroupsize=2)
