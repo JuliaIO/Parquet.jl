@@ -38,7 +38,9 @@ does, including directories, patterns, and vectors of file paths.
 
 Strings read as `DataStrings.DataString`s, which refer to the column's decoded bytes;
 `stringtype=String` reads them as `String`s, nested values included, at the cost of one
-allocation per value. `copy(table)` gives a table with new, mutable columns.
+allocation per value. Flat columns are mutable; `copy(table)` gives independent copies
+of every column, with the read-only list, struct, and map columns as `Vector`s of their
+rows.
 
 ```@example reading
 Parquet.Table(path; stringtype=String).zone
@@ -63,6 +65,13 @@ Predicates are the `Tables.col` family: [`Parquet.col`](@ref) with `<`, `<=`, `>
 `>=` against numbers, strings, and characters, combined with `&`, `|`, and `!`;
 [`Parquet.colcmp`](@ref) for equality and for other values such as dates and timestamps;
 [`Parquet.colin`](@ref) for membership; and [`Parquet.isnull`](@ref) for missing values.
+`Parquet.col(:zone) == "A"` is not a filter, so an equality combined with another
+predicate is written with `colcmp`:
+
+```@example reading
+Parquet.Table(path; filter=Parquet.colcmp(==, Parquet.col(:zone), "A") &
+    (Parquet.col(:fare) > 5)).id
+```
 
 A literal must be of its column's kind: comparing a string column with a number is an
 `ArgumentError` that names both types, and a `Symbol` compares as its text. Comparisons
@@ -71,7 +80,9 @@ take flat columns; one on a list, struct, or map column is an `ArgumentError`, w
 compared with a UTC timestamp column (pandas' time-zone-aware data, DuckDB's
 TIMESTAMPTZ) is that time in UTC. A column in another zone needs a time in that zone,
 a `TimeZones.ZonedDateTime` or a `Durations.ZonedTimestamp`, and the error says how to
-write one.
+write one. Constructing a `Durations` timestamp, as the example below does to write one,
+takes Durations.jl in your environment; filters take `DateTime` and `Date` values
+without it.
 
 ```@example reading
 using Dates, Durations

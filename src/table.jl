@@ -982,9 +982,10 @@ end
 """
     copy(table::Parquet.Table) -> Parquet.Table
 
-A table with the same schema and metadata whose columns are new, mutable vectors
-(`copy` of each column). List, struct, and map columns become `Vector`s of their rows;
-`copy(row)` makes a row's own vector.
+A table with the same schema and metadata whose columns are copies of the table's
+(`copy` of each column), so changing one table leaves the other as it was. List, struct,
+and map columns, which are read-only, become `Vector`s of their rows; `copy(row)` makes a
+row's own vector.
 """
 Base.copy(table::Table) = Table(_tablemetadata(table), _tableschema(table),
     copy(_tablenames(table)), map(copy, _tablecolumns(table)), _tablerows(table),

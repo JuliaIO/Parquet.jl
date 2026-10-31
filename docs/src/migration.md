@@ -27,9 +27,9 @@ with a deprecation warning and will be removed in 2.0. `read_parquet` still take
   [type mapping](@ref "Type mapping") table, nested columns, `missing` anywhere, and
   pooled columns as dictionaries. 0.8 wrote `Bool`, `Int32`, `Int64`, `Float32`,
   `Float64`, and `String` columns.
-- Files are written with pyarrow's defaults: snappy, dictionary encoding with a PLAIN
-  fallback, statistics, page indexes, and row groups of 1,048,576 rows. 0.8 wrote no
-  dictionaries or page indexes.
+- Files are written with pyarrow's defaults (snappy, dictionary encoding with a PLAIN
+  fallback, statistics, and row groups of 1,048,576 rows) and page indexes, which
+  pyarrow leaves out by default. 0.8 wrote no dictionaries or page indexes.
 - `compression_codec="ZSTD"` is now `compress=:zstd`, and `compresslevel` sets the level.
 - `Parquet.Writer` appends tables to one file, and `partitionby` writes a Hive-partitioned
   dataset; see [Writing](@ref).

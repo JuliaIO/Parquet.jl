@@ -5,13 +5,18 @@
 `Parquet.write(sink, table)` writes any Tables.jl source to a path or an `IO` and returns
 the sink. `Parquet.write(sink)` returns a function, so a table can be piped into it.
 
-```julia
-using Parquet, CSV
+```@example writing
+using Parquet
 
-Parquet.write("trips.parquet", table)
-CSV.File("trips.csv") |> Parquet.write("trips.parquet")
-Parquet.write("trips.parquet", table; compress=:zstd, rowgroupsize=500_000)
+table = (id=1:3, city=["Oslo", "Lima", "Pune"], fare=[7.5, 12.0, 3.25])
+path = joinpath(mktempdir(), "trips.parquet")
+Parquet.write(path, table)
+table |> Parquet.write(path)
+Parquet.write(path, table; compress=:zstd, rowgroupsize=2)
+Parquet.metadata(path)
 ```
+
+A CSV file converts the same way: `CSV.File("trips.csv") |> Parquet.write("trips.parquet")`.
 
 A regular-file path is written to a temporary file in the same directory and moved
 over the path at the end, so a failed write leaves an existing file intact. Device and
@@ -19,7 +24,7 @@ pipe paths are written in place. An `IO` is left open.
 With FilePathsBase.jl loaded, local `SystemPath` objects work with `Parquet.write` and
 `Parquet.Writer`, including partitioned output, and keep the same atomic replacement.
 
-The keywords and their defaults, which match pyarrow's:
+The keywords and their defaults (pyarrow's, except `pageindex`, which is on):
 
 | keyword | default | |
 |:--|:--|:--|
@@ -123,8 +128,8 @@ reads back as `""` in Parquet.jl, pyarrow, Polars, and DuckDB. Readers type key 
 from the values (`Parquet.Table` reads integers as `Int64`).
 Every file has the first file's column types.
 
-Parquet.jl and pyarrow decode escaped partition column names. DuckDB and Polars currently
-leave those names encoded; use ordinary names without punctuation for the same names in
+Parquet.jl and pyarrow 25 decode escaped partition column names; DuckDB 1.5 and Polars
+1.43 leave them encoded. Use ordinary names without punctuation for the same names in
 all four readers.
 
 A directory that is not empty is an error, so a write never mixes old and new files.

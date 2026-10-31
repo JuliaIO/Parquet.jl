@@ -1184,7 +1184,7 @@ file keeps its permissions, a symlink is written through, a read-only file is re
 and a directory is an error (pass `partitionby` to write a dataset into it). Device and
 pipe paths are written in place.
 
-Keywords and defaults (pyarrow's):
+Keywords and defaults (pyarrow's, except `pageindex`, which is on):
 
 - `compress=:snappy`: `:snappy`, `:zstd`, `:gzip`, `:lz4` (LZ4_RAW), `:brotli`, or
   `nothing`. `compresslevel` sets the codec's level.

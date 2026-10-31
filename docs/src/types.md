@@ -63,6 +63,9 @@ elements are `Union{Missing,T}`.
 - With Arrow.jl loaded, `Arrow.write` stores a `Parquet.JSONValue` column as Arrow's
   canonical `arrow.json` extension, which Arrow.jl reads back as strings, and a
   `Parquet.BSONValue` column as binary.
+- Constructing timestamps or decimals yourself, as the example below does for a
+  decimal, takes Durations.jl or DataDecimals.jl in your environment; reading needs
+  neither, and filters compare timestamp columns with `DateTime` and `Date` values.
 
 ```@example types
 using Parquet, Tables, Dates, DataDecimals
