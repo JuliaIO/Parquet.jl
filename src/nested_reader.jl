@@ -739,7 +739,8 @@ function _streampiece(path::_LeafPath, leaf::_NestedLeafPlan, stream::LeafStream
     dense = L[_convertvalue(convert, value) for value in stream.values]
     count = length(stream.repetition)
     _chargearray!(budget, L, 2 * count)
-    sink = _leafsink(path, L, dense, rows, count, _PageBuffers())
+    sink = _leafsink(path, L, dense, rows, count,
+        _PageBuffers(limits, budget, _ReadOptions()))
     _assembleentries!(sink, stream.repetition, stream.definition, count, length(dense),
         _DenseValues(dense))
     counts = _finishleaf!(sink, rows)

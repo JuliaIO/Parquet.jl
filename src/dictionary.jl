@@ -11,14 +11,15 @@ end
 
 # Decodes a dictionary page's PLAIN values, converted with `convert`, into `dictionary`.
 function _dictionarypage!(dictionary::Vector{L}, ::Type{P}, convert, frame,
-        md::Metadata.ColumnMetaData, node::SchemaNode, buffers, limits::Limits) where {L,P}
+        md::Metadata.ColumnMetaData, node::SchemaNode, buffers) where {L,P}
+    limits = buffers.limits
     header = frame.header.dictionary_page_header
     count = Int(header.num_values)
     count >= 0 || throw(FormatError("negative dictionary entry count"))
     _checklimit(:container_elements, count, limits.max_container_elements)
     _checkdictionarypageencoding(header.encoding)
     bytes = _pagebytes!(convert, buffers, md.codec, _byteview(frame.payload),
-        frame.header.uncompressed_page_size, limits)
+        frame.header.uncompressed_page_size)
     empty!(dictionary)
     position = if P === Vector{UInt8}
         _plainbytes!(dictionary, 0, count, convert, _fixedwidth(node), bytes, 1, limits)

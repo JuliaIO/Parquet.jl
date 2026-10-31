@@ -361,12 +361,16 @@ function _valueconverter(element::Metadata.SchemaElement, limits::Limits,
     return _LogicalValue{L,typeof(kind)}(kind, element, limits), L
 end
 
-# Scratch space one task reuses for every page it decodes. `dense` and `dictionary` hold
-# one vector per value type: an optional page's present values and a chunk's dictionary.
+# One task's read context: the read's limits, byte budget, and options, and the scratch
+# space the task reuses for every page it decodes. `dense` and `dictionary` hold one
+# vector per value type: an optional page's present values and a chunk's dictionary.
 # (Their values are `Any`, not `Vector`: storing into a `Vector`-valued IdDict converts
 # through a `convert` signature that PooledArrays extends.) `bits` and `offsets` hold
 # the nested-path arrays a leaf checks but does not keep.
 mutable struct _PageBuffers
+    const limits::Limits
+    const budget::_ByteBudget
+    const options::_ReadOptions
     page::Vector{UInt8}
     repetition::Vector{UInt16}
     definition::Vector{UInt16}
@@ -377,9 +381,9 @@ mutable struct _PageBuffers
     offsets::Vector{Vector{Int}}
 end
 
-function _PageBuffers()
-    return _PageBuffers(UInt8[], UInt16[], UInt16[], UInt32[], IdDict{Type,Any}(),
-        IdDict{Type,Any}(), BitVector[], Vector{Int}[])
+function _PageBuffers(limits::Limits, budget::_ByteBudget, options::_ReadOptions)
+    return _PageBuffers(limits, budget, options, UInt8[], UInt16[], UInt16[], UInt32[],
+        IdDict{Type,Any}(), IdDict{Type,Any}(), BitVector[], Vector{Int}[])
 end
 
 function _scratch(vectors::IdDict{Type,Any}, ::Type{L}, key::Type=L) where {L}
@@ -528,16 +532,15 @@ end
 
 # A page's decompressed bytes, in the reused page buffer (or the source, uncompressed).
 function _pagebytes!(convert, buffers::_PageBuffers, codec::Metadata.CompressionCodec.T,
-        payload::_ByteView, expected::Integer, limits::Limits)
-    return _decompressinto!(buffers.page, codec, payload, expected, limits)
+        payload::_ByteView, expected::Integer)
+    return _decompressinto!(buffers.page, codec, payload, expected, buffers.limits)
 end
 
 function _pagebytes!(strings::_StringPayloads, buffers::_PageBuffers,
-        codec::Metadata.CompressionCodec.T, payload::_ByteView, expected::Integer,
-        limits::Limits)
+        codec::Metadata.CompressionCodec.T, payload::_ByteView, expected::Integer)
     owned = codec != Metadata.CompressionCodec.UNCOMPRESSED
     bytes = _decompressinto!(owned ? strings.spare : buffers.page, codec, payload,
-        expected, limits)
+        expected, buffers.limits)
     strings.page = bytes
     strings.owned = owned
     strings.kept = -1
@@ -679,11 +682,11 @@ end
 # `bytes[position:(stop - 1)]`, to `dest[(offset + 1):(offset + count)]`.
 function _pagevalues!(dest::Vector{L}, offset::Int, count::Int, ::Type{P}, convert::C,
         width, encoding::Metadata.Encoding.T, bytes::_ByteView, position::Int,
-        stop::Int, dictionary::Vector{L}, hasdictionary::Bool, buffers::_PageBuffers,
-        limits::Limits) where {L,P,C}
+        stop::Int, dictionary::Vector{L}, hasdictionary::Bool,
+        buffers::_PageBuffers) where {L,P,C}
     if encoding == Metadata.Encoding.PLAIN
         P === Vector{UInt8} && return _plainbytes!(dest, offset, count, convert, width,
-            bytes, position, limits)
+            bytes, position, buffers.limits)
         return _plain!(dest, offset, count, P, convert, bytes, position)
     elseif _isdictionaryencoding(encoding)
         hasdictionary || throw(FormatError(
@@ -692,8 +695,9 @@ function _pagevalues!(dest::Vector{L}, offset::Int, count::Int, ::Type{P}, conve
             position, stop)
     end
     P === Vector{UInt8} && return _bytearrayvalues!(dest, offset, count, convert, width,
-        encoding, bytes, position, limits)
-    values, position = _decodeothervalues(P, encoding, bytes, count, position, limits)
+        encoding, bytes, position, buffers.limits)
+    values, position = _decodeothervalues(P, encoding, bytes, count, position,
+        buffers.limits)
     _growto!(dest, offset + count)
     for index in 1:count
         dest[offset + index] = _convertvalue(convert, values[index])
@@ -784,8 +788,7 @@ end
 
 function _datapagev1!(sink, ::Type{P}, convert, frame::PageFrame,
         md::Metadata.ColumnMetaData, node::SchemaNode, dictionary::Vector,
-        hasdictionary::Bool, remaining::Int, buffers::_PageBuffers,
-        limits::Limits) where {P}
+        hasdictionary::Bool, remaining::Int, buffers::_PageBuffers) where {P}
     header = frame.header.data_page_header
     _checkvalueencoding(header.encoding, node)
     count = Int(header.num_values)
@@ -793,7 +796,7 @@ function _datapagev1!(sink, ::Type{P}, convert, frame::PageFrame,
     count <= remaining ||
         throw(FormatError("data pages carry more values than declared by the column chunk"))
     bytes = _pagebytes!(convert, buffers, md.codec, _byteview(frame.payload),
-        frame.header.uncompressed_page_size, limits)
+        frame.header.uncompressed_page_size)
     maxrepetition = Int(node.max_repetition_level)
     maxdefinition = Int(node.max_definition_level)
     if _runscatters(sink, maxdefinition) &&
@@ -809,9 +812,9 @@ function _datapagev1!(sink, ::Type{P}, convert, frame::PageFrame,
         end
     end
     position, _ = _levelsv1!(buffers.repetition, bytes, 1, count,
-        header.repetition_level_encoding, maxrepetition, "repetition", limits)
+        header.repetition_level_encoding, maxrepetition, "repetition", buffers.limits)
     position, present = _levelsv1!(buffers.definition, bytes, position, count,
-        header.definition_level_encoding, maxdefinition, "definition", limits,
+        header.definition_level_encoding, maxdefinition, "definition", buffers.limits,
         _needslevels(sink))
     valuestart = position
     finish = _scatterpage!(sink, count, present, P, convert, header.encoding, bytes,
@@ -821,7 +824,7 @@ function _datapagev1!(sink, ::Type{P}, convert, frame::PageFrame,
             buffers) do dest, offset
             return _pagevalues!(dest, offset, present, P, convert, _fixedwidth(node),
                 header.encoding, bytes, valuestart, length(bytes) + 1, dictionary,
-                hasdictionary, buffers, limits)
+                hasdictionary, buffers)
         end
     end
     finish == length(bytes) + 1 ||
@@ -832,7 +835,7 @@ end
 # The level sections of a data page V2 (stored uncompressed) and its value section,
 # decompressed into `buffers.page` when compressed.
 function _v2sections!(convert, buffers::_PageBuffers, frame::PageFrame,
-        codec::Metadata.CompressionCodec.T, limits::Limits)
+        codec::Metadata.CompressionCodec.T)
     header = frame.header
     data = header.data_page_header_v2
     repetition = Int64(data.repetition_levels_byte_length)
@@ -856,14 +859,13 @@ function _v2sections!(convert, buffers::_PageBuffers, frame::PageFrame,
         expected == 0)
     values = _pagebytes!(convert, buffers,
         compressedvalues ? codec : Metadata.CompressionCodec.UNCOMPRESSED, encoded,
-        expected, limits)
+        expected)
     return repetitionbytes, definitionbytes, values
 end
 
 function _datapagev2!(sink, ::Type{P}, convert, frame::PageFrame,
         md::Metadata.ColumnMetaData, node::SchemaNode, dictionary::Vector,
-        hasdictionary::Bool, remaining::Int, buffers::_PageBuffers,
-        limits::Limits) where {P}
+        hasdictionary::Bool, remaining::Int, buffers::_PageBuffers) where {P}
     header = frame.header.data_page_header_v2
     _checkvalueencoding(header.encoding, node)
     count = Int(header.num_values)
@@ -873,7 +875,7 @@ function _datapagev2!(sink, ::Type{P}, convert, frame::PageFrame,
     count <= remaining ||
         throw(FormatError("data pages carry more values than declared by the column chunk"))
     repetitionbytes, definitionbytes, bytes = _v2sections!(convert, buffers, frame,
-        md.codec, limits)
+        md.codec)
     maxrepetition = Int(node.max_repetition_level)
     maxdefinition = Int(node.max_definition_level)
     if _runscatters(sink, maxdefinition) && !isempty(definitionbytes) &&
@@ -911,7 +913,7 @@ function _datapagev2!(sink, ::Type{P}, convert, frame::PageFrame,
             buffers) do dest, offset
             return _pagevalues!(dest, offset, present, P, convert, _fixedwidth(node),
                 header.encoding, bytes, 1, length(bytes) + 1, dictionary, hasdictionary,
-                buffers, limits)
+                buffers)
         end
     end
     position == length(bytes) + 1 ||
@@ -932,8 +934,8 @@ end
 # are validated against the chunk metadata.
 function _readchunk!(sink, ::Type{P}, ::Type{L}, convert, src::AbstractSource,
         md::Metadata.ColumnMetaData, node::SchemaNode, start::Int64, stop::Int64,
-        limits::Limits, budget::_ByteBudget, buffers::_PageBuffers;
-        checksum::UInt8=_CRC_ALL) where {P,L}
+        buffers::_PageBuffers) where {P,L}
+    limits, budget, checksum = buffers.limits, buffers.budget, buffers.options.checksum
     src isa MemorySource || (src = _ChunkSource(src, start, stop, budget))
     count = Int(md.num_values)
     dictionary = _scratch(buffers.dictionary, L)
@@ -962,16 +964,16 @@ function _readchunk!(sink, ::Type{P}, ::Type{L}, convert, src::AbstractSource,
         _charge!(budget, _pagecharge(P, frame, entries))
         if kind === :data_v1
             produced += _datapagev1!(sink, P, convert, frame, md, node, dictionary,
-                hasdictionary, count - produced, buffers, limits)
+                hasdictionary, count - produced, buffers)
         elseif kind === :data_v2
             produced += _datapagev2!(sink, P, convert, frame, md, node, dictionary,
-                hasdictionary, count - produced, buffers, limits)
+                hasdictionary, count - produced, buffers)
         elseif kind === :dictionary
             seendata && throw(FormatError(
                 "dictionary page follows a data page in the column chunk"))
             hasdictionary && throw(FormatError(
                 "column chunk has more than one dictionary page"))
-            _dictionarypage!(dictionary, P, convert, frame, md, node, buffers, limits)
+            _dictionarypage!(dictionary, P, convert, frame, md, node, buffers)
             hasdictionary = true
         end
         position = frameend
@@ -1366,16 +1368,15 @@ present values. `expected_rows` optionally validates the number of zero repetiti
 """
 function readleafstream(src::AbstractSource, chunk::Metadata.ColumnChunk,
     node::SchemaNode, footeroffset::Integer; expected_rows=nothing,
-    limits::Limits=Limits(), budget::_ByteBudget=_ByteBudget(limits),
-    buffers::_PageBuffers=_PageBuffers())
+    limits::Limits=Limits(), budget::_ByteBudget=_ByteBudget(limits))
     md = _chunkmetadata(chunk, node)
     T = _physicaleltype(md.type_)
     start, stop = _leafchunkrange(src, md, footeroffset, limits)
     capacity = _claimcapacity(md.num_values, stop - start)
     sink = _StreamSink(sizehint!(UInt16[], capacity), sizehint!(UInt16[], capacity),
         sizehint!(T[], capacity))
-    _readchunk!(sink, T, T, identity, src, md, node, start, stop, limits, budget,
-        buffers)
+    _readchunk!(sink, T, T, identity, src, md, node, start, stop,
+        _PageBuffers(limits, budget, _ReadOptions(; checksum=true)))
     return LeafStream(sink.repetition, sink.definition, sink.values,
         Int(node.max_repetition_level), Int(node.max_definition_level);
         expected_rows=expected_rows)
@@ -1391,13 +1392,11 @@ end
 # `output` as pages decode.
 function _readflatchunk!(output::Vector{O}, offset::Int, ::Type{P}, convert,
         src::AbstractSource, md::Metadata.ColumnMetaData, node::SchemaNode,
-        start::Int64, stop::Int64, limits::Limits, budget::_ByteBudget,
-        buffers::_PageBuffers; checksum::UInt8=_CRC_ALL) where {O,P}
+        start::Int64, stop::Int64, buffers::_PageBuffers) where {O,P}
     L = Base.nonmissingtype(O)
     sink = _FlatSink{O,L,node.max_definition_level == 0}(output, offset,
         _scratch(buffers.dense, L), UInt16(node.max_definition_level))
-    _barrier(_readchunk!, sink, P, L, convert, src, md, node, start, stop, limits, budget,
-        buffers; checksum=checksum)
+    _barrier(_readchunk!, sink, P, L, convert, src, md, node, start, stop, buffers)
     return output
 end
 
@@ -1420,8 +1419,8 @@ function readcolumn(src::AbstractSource, chunk::Metadata.ColumnChunk, node::Sche
     expected_rows === nothing || count == expected_rows || throw(FormatError(
         "leaf stream has $count rows but $expected_rows were expected"))
     output = sizehint!(_flatoutputtype(T, node)[], _claimcapacity(count, stop - start))
-    return _readflatchunk!(output, 0, T, identity, src, md, node, start, stop, limits,
-        budget, _PageBuffers())
+    return _readflatchunk!(output, 0, T, identity, src, md, node, start, stop,
+        _PageBuffers(limits, budget, _ReadOptions(; checksum=true)))
 end
 
 function _columnselection(metadata::Metadata.FileMetaData, schema::Schema,
@@ -1438,10 +1437,10 @@ end
 
 function readleafstream(file::File, metadata::Metadata.FileMetaData, schema::Schema,
     rowgroup::Integer, column::Integer; expected_rows=nothing, limits::Limits=Limits(),
-    budget::_ByteBudget=_ByteBudget(limits), buffers::_PageBuffers=_PageBuffers())
+    budget::_ByteBudget=_ByteBudget(limits))
     chunk, node = _columnselection(metadata, schema, rowgroup, column)
     return readleafstream(file.source, chunk, node, file.footer.offset;
-        expected_rows=expected_rows, limits=limits, budget=budget, buffers=buffers)
+        expected_rows=expected_rows, limits=limits, budget=budget)
 end
 
 function readcolumn(file::File, metadata::Metadata.FileMetaData, schema::Schema, rowgroup::Integer,

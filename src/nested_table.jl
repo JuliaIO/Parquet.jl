@@ -37,8 +37,9 @@ _isflatfield(plan::_NestedPlan) =
 
 # One leaf's chunks in row groups `groups`, decoded in order and assembled along its path.
 function _readleafchunks(file::File, metadata::Metadata.FileMetaData,
-        plan::_NestedSchemaPlan, path::_LeafPath, groups::UnitRange{Int}, limits::Limits,
-        budget::_ByteBudget, buffers::_PageBuffers, options::_ReadOptions)
+        plan::_NestedSchemaPlan, path::_LeafPath, groups::UnitRange{Int},
+        buffers::_PageBuffers)
+    limits = buffers.limits
     node = plan.leaves[path.leaf].source
     index = Int(node.column_index)
     chunks = map(groups) do rowgroup
@@ -46,29 +47,28 @@ function _readleafchunks(file::File, metadata::Metadata.FileMetaData,
         md = _chunkmetadata(group.columns[index], node)
         return group, md, _leafchunkrange(file.source, md, file.footer.offset, limits)
     end
-    convert, L = _valueconverter(node, limits, options)
+    convert, L = _valueconverter(node, limits, buffers.options)
     rows = sum(chunk -> _claimcapacity(chunk[1].num_rows, chunk[3][2] - chunk[3][1]),
         chunks; init=0)
     entries = sum(chunk -> _claimcapacity(chunk[2].num_values, chunk[3][2] - chunk[3][1]),
         chunks; init=0)
     sink = _barrier(_leafsink, path, L, _scratch(buffers.dense, L), rows, entries, buffers)
     return _barrier(_readleafpiece!, sink, _physicaleltype(node.element.type_), convert,
-        file, chunks, path, node, limits, budget, buffers, options)::_LeafPiece
+        file, chunks, path, node, buffers)::_LeafPiece
 end
 
 # Decodes `chunks` (row group, chunk metadata, byte range) of `file`'s leaf at `path`
 # into `sink` and returns the leaf's piece.
 function _readleafpiece!(sink::_LeafSink{O,L}, ::Type{P}, convert, file::File,
-        chunks::Vector, path::_LeafPath, node::SchemaNode, limits::Limits,
-        budget::_ByteBudget, buffers::_PageBuffers, options::_ReadOptions) where {O,L,P}
+        chunks::Vector, path::_LeafPath, node::SchemaNode,
+        buffers::_PageBuffers) where {O,L,P}
     total = 0
     for (group, md, (start, stop)) in chunks
         state = sink.state
         before = state.slots[1]
         state.chunkstart = true
         try
-            _readchunk!(sink, P, L, convert, file.source, md, node, start, stop, limits,
-                budget, buffers; checksum=options.checksum)
+            _readchunk!(sink, P, L, convert, file.source, md, node, start, stop, buffers)
             state.slots[1] - before == group.num_rows || throw(FormatError(
                 "leaf $(path.leaf) has $(state.slots[1] - before) rows in a row group of " *
                 "$(group.num_rows)"))
@@ -79,9 +79,9 @@ function _readleafpiece!(sink::_LeafSink{O,L}, ::Type{P}, convert, file::File,
         total += Int(group.num_rows)
     end
     counts = _finishleaf!(sink, total)
-    piece = _leafpiece(sink.state, _leafvalues(sink, node, convert, options.stringtype),
-        counts)
-    _charge!(budget, sizeof(sink.output) + sum(sizeof, piece.offsets; init=0) +
+    piece = _leafpiece(sink.state,
+        _leafvalues(sink, node, convert, buffers.options.stringtype), counts)
+    _charge!(buffers.budget, sizeof(sink.output) + sum(sizeof, piece.offsets; init=0) +
         sum(bits -> sizeof(bits.chunks), piece.bits; init=0))
     return piece
 end
@@ -137,10 +137,11 @@ function _readnestedcolumns(file::File, metadata::Metadata.FileMetaData, schema:
     cost(item) = sum(group -> groups[group].columns[assemblies[item[1]].paths[item[2]].leaf].
         meta_data.total_uncompressed_size, ranges[item[3]]; init=0)
     order = sortperm(work; by=cost, rev=true)
-    results = _readmap(order, _readtasks(file, ntasks, length(work))) do index, buffers
+    results = _readmap(order, _readtasks(file, ntasks, length(work)),
+            (limits, budget, options)) do index, buffers
         field, position, range = work[index]
         return _readleafchunks(file, metadata, plan, assemblies[field].paths[position],
-            ranges[range], limits, budget, buffers, options)
+            ranges[range], buffers)
     end
     pieces = Vector{_LeafPiece}(undef, length(work))
     pieces[order] = results

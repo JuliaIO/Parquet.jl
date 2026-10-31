@@ -117,15 +117,17 @@ mutable struct _ReadQueue
 end
 
 # `Any[f(index, buffers) for index in indices]`, where `buffers` are the `_PageBuffers`
-# of the task that runs `f`. With `ntasks > 1`, that many tasks take the indices in
-# order. The result is a `Vector{Any}` for any `ntasks`, so callers compile once rather
-# than for each combination of result types. An error from `f` is rethrown as itself
-# rather than in a TaskFailedException.
-function _readmap(f, indices, ntasks::Int)
+# of the task that runs `f`, built from `context`, the read's `(limits, budget,
+# options)`; without a context, `f` gets `nothing` and must decode no pages. With
+# `ntasks > 1`, that many tasks take the indices in order. The result is a `Vector{Any}`
+# for any `ntasks`, so callers compile once rather than for each combination of result
+# types. An error from `f` is rethrown as itself rather than in a TaskFailedException.
+function _readmap(f, indices, ntasks::Int,
+        context::Union{Nothing,Tuple{Limits,_ByteBudget,_ReadOptions}}=nothing)
     # Assigned once, so the worker closure captures it unboxed.
     results = Vector{Any}(undef, length(indices))
     if ntasks <= 1
-        buffers = _PageBuffers()
+        buffers = _taskbuffers(context)
         for (position, index) in enumerate(indices)
             results[position] = f(index, buffers)
         end
@@ -134,7 +136,7 @@ function _readmap(f, indices, ntasks::Int)
     items = collect(indices)
     queue = _ReadQueue(1)
     workers = map(1:min(ntasks, length(items))) do _
-        return errormonitor(Threads.@spawn _readworker(f, items, results, queue))
+        return errormonitor(Threads.@spawn _readworker(f, items, results, queue, context))
     end
     foreach(wait, workers)
     for result in results
@@ -143,8 +145,14 @@ function _readmap(f, indices, ntasks::Int)
     return results
 end
 
-function _readworker(f, items::Vector, results::Vector{Any}, queue::_ReadQueue)
-    buffers = _PageBuffers()
+_taskbuffers(::Nothing) = nothing
+_taskbuffers((limits, budget, options)::Tuple{Limits,_ByteBudget,_ReadOptions}) =
+    _PageBuffers(limits, budget, options)
+
+# Each worker builds its own buffers here, on its task: a `buffers` assigned in the
+# closure that spawns the workers would be one boxed variable shared by all of them.
+function _readworker(f, items::Vector, results::Vector{Any}, queue::_ReadQueue, context)
+    buffers = _taskbuffers(context)
     while true
         index = (@atomic queue.next += 1) - 1
         index > length(items) && return
@@ -207,7 +215,7 @@ end
 # the page buffers a STRING chunk's payloads point into, or `nothing`.
 function _readtablechunk!(column::Vector, offset::Int, file::File,
         metadata::Metadata.FileMetaData, rowindex::Int, node::SchemaNode,
-        limits::Limits, budget::_ByteBudget, buffers::_PageBuffers, options::_ReadOptions)
+        buffers::_PageBuffers)
     group = metadata.row_groups[rowindex]
     try
         md = _chunkmetadata(group.columns[Int(node.column_index)], node)
@@ -215,10 +223,9 @@ function _readtablechunk!(column::Vector, offset::Int, file::File,
             "flat column $(node.column_index) has $(md.num_values) values for " *
             "$(group.num_rows) rows"))
         start, stop = _chunkrange(md, file.footer.offset)
-        convert, _ = _valueconverter(node, limits, options)
+        convert, _ = _valueconverter(node, buffers.limits, buffers.options)
         _barrier(_readflatchunk!, column, offset, _physicaleltype(md.type_), convert,
-            file.source, md, node, start, stop, limits, budget, buffers;
-            checksum=options.checksum)
+            file.source, md, node, start, stop, buffers)
         return convert isa _StringPayloads ? convert.buffers : nothing
     catch err
         err isa FormatError || rethrow()
@@ -315,13 +322,13 @@ function _readflattable(file::File, metadata::Metadata.FileMetaData, schema::Sch
             _claimcapacity(rows, _checkedsourcelength(file.source)))
         return column
     end
-    _readmap(tasks, _readtasks(file, ntasks, length(tasks))) do (fieldindex, rowindex), buffers
+    _readmap(tasks, _readtasks(file, ntasks, length(tasks)),
+            (limits, budget, options)) do (fieldindex, rowindex), buffers
         column = columns[fieldindex]
         node = fields[fieldindex]
         for index in (rowindex == 0 ? eachindex(starts) : (rowindex:rowindex))
             offset = rowindex == 0 ? length(column) : starts[index]
-            kept = _readtablechunk!(column, offset, file, metadata, index, node, limits,
-                budget, buffers, options)
+            kept = _readtablechunk!(column, offset, file, metadata, index, node, buffers)
             kept === nothing || (pages[fieldindex][index] = kept)
         end
         return nothing

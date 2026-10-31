@@ -628,8 +628,8 @@ function _dictionaryvalues(ctx::_PruneContext, field::_PruneField,
         convert, L = _valueconverter(node, limits, ctx.plan.options)
         values = Base.nonmissingtype(_flatoutputtype(L, node))[]
         # The value types are known at run time.
-        _barrier(_dictionarypage!, values, P, convert, frame, md, node, _PageBuffers(),
-            limits)
+        _barrier(_dictionarypage!, values, P, convert, frame, md, node,
+            _PageBuffers(limits, ctx.budget, ctx.plan.options))
         convert isa _StringPayloads ?
             _payloadvector(node, false, values, convert.buffers) : values
     catch err
@@ -1111,10 +1111,10 @@ function _readselectedchunk!(sink, ::Type{P}, ::Type{L}, convert, src::AbstractS
                 _charge!(budget, _pagecharge(P, frame, Int64(count)))
                 if kind === :data_v1
                     _datapagev1!(sink, P, convert, frame, md, node, dictionary,
-                        hasdictionary, total - row, buffers, limits)
+                        hasdictionary, total - row, buffers)
                 else
                     _datapagev2!(sink, P, convert, frame, md, node, dictionary,
-                        hasdictionary, total - row, buffers, limits)
+                        hasdictionary, total - row, buffers)
                 end
                 if gather === nothing
                     push!(decoded, row:(row + count - 1))
@@ -1141,7 +1141,7 @@ function _readselectedchunk!(sink, ::Type{P}, ::Type{L}, convert, src::AbstractS
             frame = readpage(src, position, limit, limits; checksum=checksum)
             entries = _validatedpageentrycount(frame, limits)
             _charge!(budget, _pagecharge(P, frame, entries))
-            _dictionarypage!(dictionary, P, convert, frame, md, node, buffers, limits)
+            _dictionarypage!(dictionary, P, convert, frame, md, node, buffers)
             hasdictionary = true
             kept = convert isa _StringPayloads ? length(convert.buffers) : 0
             if pages !== nothing
@@ -1624,7 +1624,8 @@ function _readselectedflat(file::File, plan::_ReadPlan, parts::Vector{_GroupRows
         [(fields[fieldindex], parts[index], selected[index]) for (fieldindex, index) in decodes],
         limits, budget)
     locatedof = Dict(zip(decodes, located))
-    _readmap(tasks, _readtasks(file, plan.ntasks, length(tasks))) do (fieldindex, task), buffers
+    _readmap(tasks, _readtasks(file, plan.ntasks, length(tasks)),
+            (limits, budget, options)) do (fieldindex, task), buffers
         for index in (task == 0 ? eachindex(parts) : (task:task))
             counts[index] > 0 || continue
             _barrier(_readselectedpart!, columns[fieldindex], pages[fieldindex], decoded,
@@ -1718,7 +1719,8 @@ function _filterselected!(decoded::Dict{Tuple{Int,Int},_DecodedPart},
         # variable of this function would share it among all tasks.
         work = collect(zip(tasks, located))
         if length(filterfields) == 1
-            results = _readmap(work, _readtasks(file, plan.ntasks, length(work))) do ((fieldindex, index), pages), buffers
+            results = _readmap(work, _readtasks(file, plan.ntasks, length(work)),
+                    (plan.limits, budget, plan.options)) do ((fieldindex, index), pages), buffers
                 filter = _PageFilter(plan.bound.filter, names[fieldindex], fields[fieldindex],
                     parts[index].rows, fieldindex in outfields)
                 return _decodepart(batchfile, plan.metadata, parts[index], parts[index].rows,
@@ -1732,7 +1734,8 @@ function _filterselected!(decoded::Dict{Tuple{Int,Int},_DecodedPart},
                 decoded[(fieldindex, index)] = result
             end
         else
-            results = _readmap(work, _readtasks(file, plan.ntasks, length(work))) do ((fieldindex, index), pages), buffers
+            results = _readmap(work, _readtasks(file, plan.ntasks, length(work)),
+                    (plan.limits, budget, plan.options)) do ((fieldindex, index), pages), buffers
                 return _decodepart(batchfile, plan.metadata, parts[index], parts[index].rows,
                     fields[fieldindex], plan.limits, budget, buffers, plan.options;
                     pages=pages)
