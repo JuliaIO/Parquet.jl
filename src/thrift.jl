@@ -182,10 +182,12 @@ function readdouble(r::Reader)
     return reinterpret(Float64, value)
 end
 
+# A bool inside a list is one byte: 1 is true, and 2 is false, as is 0, which older Thrift
+# documents specified and parquet-go writes (ColumnIndex.null_pages).
 function readbool(r::Reader)
     byte = readbyte(r)
     byte == BOOL_TRUE && return true
-    byte == BOOL_FALSE && return false
+    (byte == BOOL_FALSE || byte == 0x00) && return false
     throw(FormatError("invalid Thrift boolean byte $byte"))
 end
 

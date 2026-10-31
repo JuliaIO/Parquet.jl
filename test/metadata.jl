@@ -214,6 +214,18 @@ end
     @test isempty(value.unknown_fields)
 end
 
+@testset "a ColumnIndex whose falses are 0x00 bytes" begin
+    # parquet-go writes false inside lists as 0x00; ColumnIndex.null_pages is the only list
+    # of bools in parquet.thrift.
+    index = MD.ColumnIndex(null_pages=[false, true, false],
+        min_values=[[0x01], UInt8[], [0x03]], max_values=[[0x02], UInt8[], [0x04]],
+        boundary_order=MD.BoundaryOrder.ASCENDING)
+    bytes = TH.encode(index)
+    @test bytes[1:5] == UInt8[0x19, 0x31, 0x02, 0x01, 0x02]
+    bytes[[3, 5]] .= 0x00
+    @test TH.decode(bytes, MD.ColumnIndex) == index
+end
+
 @testset "parquet-testing corpus footers" begin
     if !isdir(corpuspath("data"))
         @warn "parquet-testing corpus not found; skipping corpus tests" CORPUS_DIR

@@ -139,6 +139,8 @@ end
     bits = TH.encode(G.Bits(bits=[true]))
     @test bits == UInt8[0x19, 0x11, 0x01, 0x00]
     bits[3] = 0x00
+    @test TH.decode(bits, G.Bits).bits == [false]
+    bits[3] = 0x03
     @test_throws Parquet.FormatError TH.decode(bits, G.Bits)
 end
 

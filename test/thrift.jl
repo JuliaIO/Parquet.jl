@@ -85,6 +85,8 @@ end
     end
     @test TH.readbool(TH.Reader(UInt8[0x01])) === true
     @test TH.readbool(TH.Reader(UInt8[0x02])) === false
+    # Earlier Thrift specs gave 0x00 for false inside lists, and parquet-go writes it.
+    @test TH.readbool(TH.Reader(UInt8[0x00])) === false
     @test TH.readstring(TH.Reader(thriftbytes(w -> TH.writestring!(w, "héllo")))) == "héllo"
     @test TH.readbinary(TH.Reader(thriftbytes(w -> TH.writebinary!(w, UInt8[0xff, 0x00])))) == UInt8[0xff, 0x00]
     @test TH.readstring(TH.Reader(UInt8[0x00])) == ""
@@ -170,6 +172,7 @@ end
     @test bytes[1:2] == UInt8[0xf5, 0x14]
     @test TH.readlist(TH.Reader(bytes), Int32) == long
     @test TH.readlist(TH.Reader(thriftbytes(w -> TH.writelist!(w, Bool[true, false]))), Bool) == [true, false]
+    @test TH.readlist(TH.Reader(UInt8[0x21, 0x01, 0x00]), Bool) == [true, false]
     @test TH.readlist(TH.Reader(thriftbytes(w -> TH.writelist!(w, ["a", "bc"]))), String) == ["a", "bc"]
     @test TH.readlist(TH.Reader(thriftbytes(w -> TH.writelist!(w, Int8[-1, 1]))), Int8) == Int8[-1, 1]
     @test TH.readlist(TH.Reader(thriftbytes(w -> TH.writelist!(w, Int16[-1, 1]))), Int16) == Int16[-1, 1]
@@ -281,10 +284,9 @@ end
     @test_throws F TH.readi64(TH.Reader(vcat(fill(0x80, 10), UInt8[0x00])))
     @test_throws F TH.readi16(TH.Reader(thriftbytes(w -> TH.writei32!(w, Int32(40000)))))
     @test_throws F TH.readdouble(TH.Reader(fill(0x00, 7)))
-    @test_throws F TH.readbool(TH.Reader(UInt8[0x00]))
     @test_throws F TH.readbool(TH.Reader(UInt8[0x03]))
-    @test_throws F TH.readlist(TH.Reader(UInt8[0x21, 0x01, 0x00]), Bool)
-    @test_throws F TH.skiplist!(TH.Reader(UInt8[0x21, 0x01, 0x00]))
+    @test_throws F TH.readlist(TH.Reader(UInt8[0x21, 0x01, 0x03]), Bool)
+    @test_throws F TH.skiplist!(TH.Reader(UInt8[0x21, 0x01, 0x03]))
     @test_throws F TH.readstring(TH.Reader(UInt8[0x05, 0x61]))
     @test_throws F TH.readstring(TH.Reader(UInt8[0xff, 0xff, 0xff, 0xff, 0x0f]))
     @test_throws F TH.readlist(TH.Reader(UInt8[0xf5, 0xff, 0xff, 0xff, 0xff, 0x0f]), Int32)
