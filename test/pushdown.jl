@@ -465,6 +465,42 @@ end
     end
 end
 
+@testset "pushdown: Polars bounds merged in the physical type's order" begin
+    # Polars 1.43 merges the bounds of a plain-encoded chunk's pages in the physical type's
+    # order. A byte-stored decimal whose first page mixes signs next to pages of positive
+    # values declares min 2.00 for data holding -7.00, a bound the data contradicts without
+    # the min exceeding the max. polars 1.43.2 wrote the fixture from a pyarrow table with
+    # u::UInt64 [1:6; 2^63 .+ (1:6); 7:12; 2^63 .+ (7:12)], d::Decimal128(30, 2) [-5, -4, -3,
+    # 1, 2, 3, 10:15, -7, -6, 16, 17, 18, 20, 30:35], i::Int64, and s::String, with
+    # data_page_size=80, statistics="full", compression="uncompressed".
+    bytes = read(joinpath(@__DIR__, "fixtures", "polars_merged_bounds.parquet"))
+    file = Parquet.File(bytes)
+    stats(name) = only(Parquet.statistics(file, name))
+    @test stats(:d) == (rows=24, nulls=nothing, min=nothing, max=nothing)
+    @test stats(:u).min === nothing && stats(:u).max === nothing
+    @test stats(:i) == (rows=24, nulls=nothing, min=-Int64(2)^62 + 1, max=Int64(2)^62)
+    close(file)
+    @test Tables.rowcount(Parquet.Table(bytes; filter=Parquet.col(:d) < 0)) == 5
+    for filter in (Parquet.col(:d) < 0, Parquet.col(:d) <= -7,
+            Parquet.colin(Parquet.col(:d), (-7, 35)), Parquet.col(:u) < 7,
+            Parquet.col(:i) < 0, startswith(Parquet.col(:s), "a"))
+        pdcheck(bytes; filter=filter)
+    end
+    # A UInt64 chunk with pages above 2^63 declares the smallest value above 2^63 as its
+    # minimum, the signed one. The same bounds from a writer without the bug prune the chunk.
+    values = UInt64[1, 2, 3, typemax(Int64) + UInt64(2), typemax(Int64) + UInt64(3)]
+    plain = pdbytes((u=values,))
+    le(x::UInt64) = reinterpret(UInt8, [htol(x)])
+    merged(_, _) = PDMD.Statistics(min_value=le(values[4]), max_value=le(values[5]),
+        null_count=Int64(0))
+    polars = pdstatistics(merged, plain, 1; created_by="Polars")
+    @test Parquet.Table(polars; filter=Parquet.col(:u) <= 3).u == [1, 2, 3]
+    @test only(Parquet.statistics(Parquet.File(polars), :u)).min === nothing
+    arrow = pdstatistics(merged, plain, 1; created_by="parquet-cpp-arrow version 25.0.1")
+    @test isempty(Parquet.Table(arrow; filter=Parquet.col(:u) <= 3).u)
+    @test only(Parquet.statistics(Parquet.File(arrow), :u)).min == values[4]
+end
+
 @testset "pushdown: created_by that is not UTF-8" begin
     bytes = pdbytes((f=Float64[1, 2, 3],))
     for createdby in ("\xff", "Polars\xff", "parquet-mr version 1.\xfe")

@@ -911,9 +911,11 @@ end
 
 # Polars (whose `created_by` is "Polars", with no version) builds a column chunk's statistics
 # from its data pages': the null count is the chunk's total times its page count, since each
-# page's count (in the column index too) is the chunk's total, and FLOAT or DOUBLE bounds
-# leave every page holding a NaN out, with those pages marked all null in the column index.
-# `created_by` may hold any bytes, so it is compared bytewise.
+# page's count (in the column index too) is the chunk's total, and the bounds merge in the
+# physical type's order, which is wrong for unsigned integers (signed), for decimals stored
+# as bytes (unsigned bytes), and for floats (pages holding a NaN are left out, and marked all
+# null in the column index; so are infinities). `created_by` may hold any bytes, so it is
+# compared bytewise.
 function _statisticspolars(createdby::Union{Nothing,String})
     createdby === nothing && return false
     return startswith(createdby, "Polars")
@@ -923,10 +925,11 @@ function _statisticproducertrust(element::Metadata.SchemaElement,
     createdby::Union{Nothing,String}, comparison::Symbol, family::Symbol, lower, upper,
     limit::Int64)
     family === :none && return _StatisticTrustFact(:trusted, :no_bounds)
-    comparison in (:floating, :ieee_total_order) && _statisticspolars(createdby) &&
-        return _StatisticTrustFact(:untrusted, :polars_nan_bounds)
     binary = element.type_ in (Metadata.Type.BYTE_ARRAY,
         Metadata.Type.FIXED_LEN_BYTE_ARRAY)
+    _statisticspolars(createdby) && (comparison in (:floating, :ieee_total_order, :unsigned) ||
+        (comparison === :decimal && binary)) &&
+        return _StatisticTrustFact(:untrusted, :polars_merged_bounds)
     java = _statisticsjavaproducer(createdby)
     if binary && _statisticsparquet251affected(java)
         return _StatisticTrustFact(:untrusted, :parquet_251)
