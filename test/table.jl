@@ -940,6 +940,16 @@ end
     @test twice.a == twice.y && twice.a !== twice.y
 end
 
+@testset "select renames with name => newname" begin
+    bytes = Parquet._encodefile((a=collect(1:5), b=collect(6:10), c=collect(11:15)))
+    table = Parquet.Table(bytes; select=[:c, :a => :x], filter=Parquet.col(:a) > 3)
+    @test Tables.columnnames(table) == (:c, :x) && table.c == [14, 15] && table.x == [4, 5]
+    @test Parquet._tablemetadata(table).schema[3].name == "x"
+    @test Tables.columnnames(Parquet.File(bytes; select=["b" => :y])) == (:y,)
+    @test Parquet.Table([bytes, bytes]; select=[:b => :y], limit=6).y == [6:10; 6]
+    @test_throws "select names no column :nope" Parquet.Table(bytes; select=[:nope => :y])
+end
+
 @testset "fixed-width DECIMAL pages of up to 8 bytes" begin
     # pyarrow stores every decimal as FIXED_LEN_BYTE_ARRAY (DECIMAL(15, 2) in 7 bytes);
     # values of up to 8 bytes decode with one load each, and a page's last values,

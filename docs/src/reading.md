@@ -47,10 +47,10 @@ Parquet.Table(path; stringtype=String).zone
 ## Choose columns and rows
 
 `select` and `drop` choose columns (names, indices, a regex, a vector of them, or a
-function `(i, name) -> Bool` as in CSV.jl), `filter` keeps the rows where a predicate is
-`true`, `offset` skips that many of those rows, and `limit` caps the row count. Only the
-columns a read selects or filters on are decoded, so a column this package cannot decode
-can be dropped to read the rest.
+function `(i, name) -> Bool` as in CSV.jl), and `name => newname` in `select` renames a
+column. `filter` keeps the rows where a predicate is `true`, `offset` skips that many of
+those rows, and `limit` caps the row count. Only the columns a read selects or filters on
+are decoded, so a column this package cannot decode can be dropped to read the rest.
 Ranged sources may fetch nearby unselected bytes together with selected chunks.
 
 ```@example reading
@@ -85,13 +85,17 @@ decodes the filter columns first and the other columns only for the rows that ma
 `limit` decodes only the row groups and pages it reaches. Skipping never changes the
 result: the filter still runs on every row that is read.
 
-For renames, pass a `Tables.Scan` as `scan` instead of the keywords:
+A filter names columns as the file does, so it can use a column that `select` renames:
 
 ```@example reading
-renamed = Parquet.Table(path; scan=Tables.Scan(select=(:id, :fare => :amount), offset=1,
-    limit=3))
+renamed = Parquet.Table(path; select=[:id, :fare => :amount],
+    filter=Parquet.col(:fare) < 20, offset=1, limit=3)
 Tables.columntable(renamed)
 ```
+
+A `Tables.Scan` passed as `scan` replaces the keywords, for what they do not express:
+`scan=Tables.Scan(select=[:id, :tip], validate=false)` reads `tip` only when the file has
+it, rather than throwing.
 
 ## Read row groups
 

@@ -828,16 +828,17 @@ directory, a glob pattern, a vector of paths or sources, or a
 dataset's partition columns (`partitioning`).
 
 - `select` keeps the given columns, in that order (names, indices, a regex, or a vector
-  of them, or a function `(i, name) -> Bool` as in CSV.jl); `drop` keeps all but the
-  given columns.
+  of them, or a function `(i, name) -> Bool` as in CSV.jl), and `name => newname` renames
+  one: `select=[:id, :fare => :amount]`. `drop` keeps all but the given columns.
 - `filter` keeps the rows where a predicate built from [`Parquet.col`](@ref) is `true`,
-  for example `filter=Parquet.col(:fare) > 10`. Row groups and pages that statistics,
-  page indexes, bloom filters, or dictionary pages show cannot match are skipped, and
-  the columns not filtered on are decoded only for the rows that match.
+  for example `filter=Parquet.col(:fare) > 10`, naming columns as the file does. Row
+  groups and pages that statistics, page indexes, bloom filters, or dictionary pages show
+  cannot match are skipped, and the columns not filtered on are decoded only for the rows
+  that match.
 - `offset` skips that many (filtered) rows, and `limit` keeps at most that many of the
   rest; only the pages they reach are decoded.
-- `scan` takes a full `Tables.Scan` (renames, `validate`) instead of the keywords above.
-  Type overrides are not supported.
+- `scan` takes a `Tables.Scan` instead of the keywords above, for what they do not
+  express, such as `validate=false`. Type overrides are not supported.
 
 Only the columns a read selects or filters on are decoded; the column chunks of every
 other column are skipped. The result keeps their stored Parquet schema (renamed), so
