@@ -297,7 +297,7 @@ end
 
 # Numbers widen into a leaf only exactly: Int64 into DOUBLE or Float64 into FLOAT would
 # round silently.
-function _schemaphysical(::Type{P}, value) where {P<:Union{Bool,Int32,Int64,Float32,Float64}}
+function _schemaphysical(::Type{P}, value) where {P<:Union{Int32,Int64,Float32,Float64}}
     converted = convert(P, value)
     value isa Real && !isequal(converted, value) && throw(InexactError(:convert, P, value))
     return converted
@@ -313,11 +313,16 @@ function _schemaphysicaltype(physical::Metadata.Type.T)
     return _BytesBuffer
 end
 
-function _flatconverter(leaf::_LeafSpec, values::AbstractVector, limits::Limits)
+function _flatconverter(leaf::_LeafSpec, name::String, values::AbstractVector,
+        limits::Limits)
     T = Base.nonmissingtype(eltype(values))
     T === Union{} && return identity
     map = _nestedwriteleafmap(leaf.element, T)
     map === nothing || return map.convert
+    # A BOOLEAN leaf takes only Bool values: `convert(Bool, 1)` would turn integers into
+    # flags.
+    leaf.element.type_ == Metadata.Type.BOOLEAN && throw(ArgumentError(
+        "column $(repr(name)) holds $T values but the file's column holds Bool values"))
     kind = _logicalkind(leaf.element)
     return _SchemaConvert{typeof(kind),_schemaphysicaltype(leaf.element.type_)}(kind,
         leaf.element, limits)
@@ -328,7 +333,8 @@ function _bindflat(schema::_WriteSchema, field::_FlatField, values::AbstractVect
     leaf = schema.leaves[field.leaf]
     optional = leaf.element.repetition_type == Metadata.FieldRepetitionType.OPTIONAL
     eltype(values) === Missing && !optional && _requiredmissing(field.name)
-    return _FlatBinding(values, _flatconverter(leaf, values, options.limits), optional)
+    return _FlatBinding(values, _flatconverter(leaf, field.name, values, options.limits),
+        optional)
 end
 
 # What a leaf's Parquet type cannot say about values of type `T`, for the ARROW:schema:

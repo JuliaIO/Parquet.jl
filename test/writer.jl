@@ -568,6 +568,20 @@ end
     @test wrmetadata(bytes).schema[2].logicalType.STRING !== nothing
 end
 
+@testset "later tables convert exactly, so integers never become Bool values" begin
+    @test_throws "column \"a\" holds Int64 values but the file's column holds Bool values" Parquet.Writer(IOBuffer()) do writer
+        Parquet.write(writer, (a=[true],))
+        Parquet.write(writer, (a=[1],))
+    end
+    parts = Tables.partitioner([(a=[true],), (a=[1],)])
+    @test_throws "holds Bool values" Parquet.write(IOBuffer(), parts)
+    bytes = take!(Parquet.Writer(IOBuffer()) do writer
+        Parquet.write(writer, (a=[true],))
+        Parquet.write(writer, (a=Union{Missing,Bool}[missing, false],))
+    end)
+    @test isequal(wrcolumn(bytes, :a), [true, missing, false])
+end
+
 @testset "a column that is only missing takes its type from a later table" begin
     bytes = take!(Parquet.Writer(IOBuffer()) do writer
         Parquet.write(writer, (id=[1, 2], note=[missing, missing], t=[missing, missing]))
