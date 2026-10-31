@@ -684,6 +684,18 @@ end
 _concatchild(pieces::AbstractVector) =
     _concat(_columntype(eltype(first(pieces)))[piece for piece in pieces])
 
+# Bytes of the arrays `_concat` allocates for a column: values, offsets, validity words,
+# and payload entries. String buffers are shared with the pieces, not copied.
+_columnbytes(column::Vector) = _arraybytes(eltype(column), length(column))
+_columnbytes(column::Union{DataStrings.StringVector,DataStrings.BytesVector}) =
+    sizeof(column.payloads)
+_columnbytes(column::ListVector) = sizeof(column.offsets) + sizeof(column.validity.chunks) +
+    _columnbytes(column.values)
+_columnbytes(column::MapVector) = sizeof(column.offsets) + sizeof(column.validity.chunks) +
+    _columnbytes(column.keys) + _columnbytes(column.values)
+_columnbytes(column::StructVector) = sizeof(column.validity.chunks) +
+    sum(_columnbytes, column.children; init=0)
+
 # Physical leaf streams (tests and fixtures) assemble through the same machinery: each
 # stream is one chunk whose values convert as a read converts them.
 

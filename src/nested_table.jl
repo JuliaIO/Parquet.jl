@@ -79,11 +79,8 @@ function _readleafpiece!(sink::_LeafSink{O,L}, ::Type{P}, convert, file::File,
         total += Int(group.num_rows)
     end
     counts = _finishleaf!(sink, total)
-    piece = _leafpiece(sink.state,
+    return _leafpiece(sink.state,
         _leafvalues(sink, node, convert, buffers.options.stringtype), counts)
-    _charge!(buffers.budget, sizeof(sink.output) + sum(sizeof, piece.offsets; init=0) +
-        sum(bits -> sizeof(bits.chunks), piece.bits; init=0))
-    return piece
 end
 
 _concatparts(::Type{V}, parts::Vector{AbstractVector}) where {V} =
@@ -160,7 +157,7 @@ function _readnestedcolumns(file::File, metadata::Metadata.FileMetaData, schema:
         length(parts) == 1 && return parts[1]
         # The column type is known at run time.
         column = _barrier(_concatparts, _columntype(assembly.root.eltype), parts)
-        budget.maximum == typemax(Int64) || _charge!(budget, Base.summarysize(column))
+        _charge!(budget, _columnbytes(column))
         return column
     end
     columns[nested[fieldorder]] = built
