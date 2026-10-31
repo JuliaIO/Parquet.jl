@@ -28,6 +28,14 @@ function wrcolumn(bytes::Vector{UInt8}, name::Symbol)
     end
 end
 
+# Partitions that declare their schema, as an Arrow.Table's record batches do.
+struct WRDeclaredParts
+    parts::Vector{NamedTuple}
+end
+Tables.istable(::Type{WRDeclaredParts}) = true
+Tables.partitions(table::WRDeclaredParts) = table.parts
+Tables.schema(table::WRDeclaredParts) = Tables.schema(first(table.parts))
+
 # A table with DataAPI file and column metadata.
 struct WRMetaTable
     columns::NamedTuple
@@ -582,4 +590,23 @@ end
         Parquet.write(writer, (note=[missing],))
         Parquet.write(writer, (note=[[1]],))
     end
+end
+
+@testset "partitioned sources that declare a schema keep required columns" begin
+    parts = [(id=[1, 2], x=Union{Missing,Float64}[1.5, missing]),
+        (id=[3], x=Union{Missing,Float64}[2.5])]
+    table = Parquet.Table(take!(Parquet.write(IOBuffer(), WRDeclaredParts(parts))))
+    @test Tables.schema(table).types == (Int64, Union{Missing,Float64})
+    @test table.id == 1:3 && isequal(table.x, [1.5, missing, 2.5])
+    # Without a declared schema a later partition can hold missing, so every column is
+    # nullable.
+    undeclared = Parquet.Table(take!(Parquet.write(IOBuffer(), Tables.partitioner(parts))))
+    @test Tables.schema(undeclared).types == (Union{Missing,Int64}, Union{Missing,Float64})
+    mktempdir() do lake
+        Parquet.write(lake, WRDeclaredParts([(k=[1, 2], id=[1, 2]), (k=[1], id=[3])]);
+            partitionby=:k)
+        @test Tables.schema(Parquet.Table(lake)).types == (Int64, Int64)
+    end
+    @test_throws "field is required" Parquet.write(IOBuffer(),
+        WRDeclaredParts([(id=[1],), (id=[missing],)]))
 end

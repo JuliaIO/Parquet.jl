@@ -98,7 +98,8 @@ The first table fixes the column names, order, and types. Every column is nullab
 column fits an `Int64` one, but a value that would round, such as 2^53 + 1 into a
 `Float64` column or 0.1 into a `Float32` one, is an error. `Parquet.write` streams a
 `Tables.partitions` source the same way, consuming one partition (one `CSV.Chunks`
-chunk, for example) at a time.
+chunk, for example) at a time; a source that declares its schema, such as an
+`Arrow.Table`, keeps its columns' nullability.
 
 ## Partitioned datasets
 

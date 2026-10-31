@@ -1172,9 +1172,11 @@ Write a Tables.jl source to `sink`, a path or `IO`, and return `sink`. Column ch
 encoded on up to `ntasks` tasks and written in file order. Parallel encoding can hold
 chunks from several row groups; page indexes and row-group metadata stay in memory
 until close. Each partition of a `Tables.partitions` source is written as one or more
-row groups, with every column nullable and later partitions converted to the first
-partition's types; a single table keeps the nullability of its element types. The
-one-argument form returns a function, so a table can be piped:
+row groups, with later partitions converted to the first partition's types. A single
+table, or a source that declares its schema (`Tables.schema`, as an `Arrow.Table` does),
+keeps the nullability of its element types; otherwise every column is nullable, since a
+later partition can hold `missing`. The one-argument form returns a function, so a table
+can be piped:
 `CSV.File(path) |> Parquet.write("out.parquet")`.
 A regular-file path sink is written to a temporary file beside the file it replaces and
 renamed over it at the end, so a failed write leaves an existing file intact. An existing
@@ -1234,8 +1236,7 @@ function write(sink::Union{IO,AbstractString}, table; partitionby=nothing,
     end
     existing === nothing || throw(ArgumentError(
         "existing applies only to partitioned writes (partitionby)"))
-    nullable = Tables.partitions(table) isa Tuple{Any} ? nothing : true
-    options = _writeoptions(; nullable=nullable, kwargs...)
+    options = _writeoptions(; nullable=_writenullable(table), kwargs...)
     writer = sink isa IO ? _newwriter(sink, nothing, nothing, nothing, options) :
         _openwriter(sink, options)
     write(writer, table)
@@ -1250,6 +1251,12 @@ end
 function write(sink::Union{IO,AbstractString}; kwargs...)
     return table -> write(sink, table; kwargs...)
 end
+
+# The `nullable` option for writing `table`: `nothing`, each column as nullable as its
+# element type, for one partition or a source that declares its schema; `true`, every
+# column nullable, for partitions without one, since a later partition can hold `missing`.
+_writenullable(table) = Tables.partitions(table) isa Tuple{Any} ||
+    Tables.schema(table) isa Tables.Schema ? nothing : true
 
 # Bytes of a file written with the defaults the package tests were written against.
 function _encodefile(table; checksum::Bool=true, dictionary::Bool=false,
