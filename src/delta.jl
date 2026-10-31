@@ -424,18 +424,23 @@ function decode_delta_byte_array(bytes::AbstractVector{UInt8}, count::Integer;
     return _collectbytearrays(data, offsets), position
 end
 
+# Every value whose starts are `offsets` is `width` bytes long.
+function _checkfixedlengths(offsets::Vector{Int}, width::Int)
+    @inbounds for index in 1:(length(offsets) - 1)
+        offsets[index + 1] - offsets[index] == width || throw(FormatError(
+            "DELTA_BYTE_ARRAY value length differs from the fixed width $width"))
+    end
+    return
+end
+
 function decode_delta_byte_array_fixed(bytes::AbstractVector{UInt8}, count::Integer,
     width::Integer; offset::Integer=1, limits::Limits=Limits())
     width > 0 || throw(FormatError("fixed byte-array width must be positive"))
     _checklimit(:string_bytes, width, limits.max_string_bytes)
     data, offsets, position = decode_delta_byte_array_buffer(bytes, count;
         offset=offset, limits=limits)
-    size = _structural(count)
-    @inbounds for index in 1:size
-        offsets[index + 1] - offsets[index] == width || throw(FormatError(
-            "DELTA_BYTE_ARRAY value length differs from the fixed width $width"))
-    end
-    return reshape(data, _structural(width), size), position
+    _checkfixedlengths(offsets, _structural(width))
+    return reshape(data, _structural(width), _structural(count)), position
 end
 
 function _commonprefix(previous::AbstractVector{UInt8}, current::AbstractVector{UInt8})

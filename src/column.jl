@@ -389,7 +389,8 @@ function _scratch(vectors::IdDict{Type,Any}, ::Type{L}, key::Type=L) where {L}
 end
 
 # BYTE_ARRAY values as DataStrings payloads: up to 12 bytes inline, longer ones as views
-# into the page they were decoded from, which `buffers` keeps. A compressed page
+# into the page they were decoded from (or the buffer a DELTA_BYTE_ARRAY or
+# BYTE_STREAM_SPLIT page decodes into), which `buffers` keeps. A compressed page
 # decompresses into `spare`, which is kept as it is; an uncompressed page lives in the
 # source and is copied. `page` is the current page's bytes; `kept` is the 0-based index
 # of its buffer in `buffers`, or -1 before a value needed one. `V` is whether values
@@ -516,7 +517,7 @@ function _plainbytes!(dest::Vector{DataStrings.StringPayload}, offset::Int, coun
     return position
 end
 
-# A value decoded into its own vector (DELTA_LENGTH_BYTE_ARRAY, DELTA_BYTE_ARRAY).
+# A value in its own vector (the physical leaf streams `_assemblenested` assembles).
 function (strings::_StringPayloads)(bytes::Vector{UInt8})
     _checkpayloadvalue(strings, bytes)
     count = length(bytes)
@@ -543,8 +544,12 @@ function _pagebytes!(strings::_StringPayloads, buffers::_PageBuffers,
     return bytes
 end
 
-function _encodingerror(encoding::Metadata.Encoding.T, type)
-    throw(FormatError("data page encoding $encoding is not valid for physical type $type"))
+# `encoding` does not encode values of physical type `T`: the format defines it for other
+# types, or for levels only (BIT_PACKED).
+function _encodingerror(encoding::Metadata.Encoding.T, ::Type{T}) where {T}
+    encoding == Metadata.Encoding.BIT_PACKED &&
+        throw(FormatError("data page encoding $encoding is not supported"))
+    throw(FormatError("data page encoding $encoding is not valid for physical type $T"))
 end
 
 function _decodebooleanrle(bytes::_ByteView, count::Int, offset::Int)
@@ -557,41 +562,97 @@ function _decodebooleanrle(bytes::_ByteView, count::Int, offset::Int)
     return values, position
 end
 
-function _matrixvalues(matrix::Matrix{UInt8})
-    return Vector{UInt8}[matrix[:, index] for index in axes(matrix, 2)]
-end
-
 # Values of the encodings other than PLAIN and dictionary as a physical vector, and the
-# position after them.
+# position after them. Byte arrays decode through `_bytearrayvalues!`.
 function _decodeothervalues(::Type{T}, encoding::Metadata.Encoding.T,
-    bytes::_ByteView, count::Int, width, offset::Int, limits::Limits) where {T}
+    bytes::_ByteView, count::Int, offset::Int, limits::Limits) where {T}
     if encoding == Metadata.Encoding.DELTA_BINARY_PACKED
         T <: Union{Int32,Int64} || return _encodingerror(encoding, T)
         return decode_delta_binary_packed(T, bytes, count; offset=offset, limits=limits)
-    elseif encoding == Metadata.Encoding.DELTA_LENGTH_BYTE_ARRAY
-        T == Vector{UInt8} && width === nothing || return _encodingerror(encoding, T)
-        return decode_delta_length_byte_array(bytes, count; offset=offset, limits=limits)
-    elseif encoding == Metadata.Encoding.DELTA_BYTE_ARRAY
-        T == Vector{UInt8} || return _encodingerror(encoding, T)
-        width === nothing && return decode_delta_byte_array(bytes, count;
-            offset=offset, limits=limits)
-        matrix, position = decode_delta_byte_array_fixed(bytes, count, width;
-            offset=offset, limits=limits)
-        return _matrixvalues(matrix), position
     elseif encoding == Metadata.Encoding.BYTE_STREAM_SPLIT
-        if T <: Union{Int32,Int64,Float32,Float64}
-            return decode_byte_stream_split(T, bytes, count; offset=offset, limits=limits)
-        elseif T == Vector{UInt8} && width !== nothing
-            matrix, position = decode_byte_stream_split_fixed(bytes, count, width;
-                offset=offset, limits=limits)
-            return _matrixvalues(matrix), position
-        end
-        return _encodingerror(encoding, T)
+        T <: Union{Int32,Int64,Float32,Float64} || return _encodingerror(encoding, T)
+        return decode_byte_stream_split(T, bytes, count; offset=offset, limits=limits)
     elseif encoding == Metadata.Encoding.RLE
         T == Bool || return _encodingerror(encoding, T)
         return _decodebooleanrle(bytes, count, offset)
     end
-    throw(FormatError("data page encoding $encoding is not supported"))
+    return _encodingerror(encoding, T)
+end
+
+# Writes the `count` BYTE_ARRAY (or FIXED_LEN_BYTE_ARRAY of `width`) values of a page
+# encoded other than PLAIN and dictionary, converted with `convert`, to
+# `dest[(offset + 1):(offset + count)]`, and returns the position after them. Values are
+# views of the page or of the one buffer the page decodes into, never their own vectors.
+function _bytearrayvalues!(dest::Vector{L}, offset::Int, count::Int, convert::C, width,
+        encoding::Metadata.Encoding.T, bytes::_ByteView, position::Int,
+        limits::Limits) where {L,C}
+    if encoding == Metadata.Encoding.DELTA_LENGTH_BYTE_ARRAY && width === nothing
+        offsets, position = decode_delta_length_byte_array_offsets(bytes, count;
+            offset=position, limits=limits)
+        _offsetvalues!(dest, offset, count, convert, bytes, offsets)
+    elseif encoding == Metadata.Encoding.DELTA_BYTE_ARRAY
+        data, offsets, position = decode_delta_byte_array_buffer(bytes, count;
+            offset=position, limits=limits)
+        width === nothing || _checkfixedlengths(offsets, width)
+        _offsetvalues!(dest, offset, count, convert, _byteview(data), offsets)
+    elseif encoding == Metadata.Encoding.BYTE_STREAM_SPLIT && width !== nothing
+        matrix, position = decode_byte_stream_split_fixed(bytes, count, width;
+            offset=position, limits=limits)
+        _offsetvalues!(dest, offset, count, convert, _byteview(vec(matrix)),
+            range(1; step=width, length=count + 1))
+    else
+        return _encodingerror(encoding, Vector{UInt8})
+    end
+    return position
+end
+
+# `dest[(offset + 1):(offset + count)]` from the values
+# `bytes[offsets[i]:(offsets[i + 1] - 1)]`, whose lengths the decoder bounded.
+function _offsetvalues!(dest::Vector{L}, offset::Int, count::Int, convert::C,
+        bytes::_ByteView, offsets::AbstractVector{Int}) where {L,C}
+    _growto!(dest, offset + count)
+    @inbounds for index in 1:count
+        dest[offset + index] = _bytevalue(convert,
+            view(bytes, offsets[index]:(offsets[index + 1] - 1)))
+    end
+    return
+end
+
+# The values as payloads. `bytes` is the current page, kept as `_keptpage!` keeps it, or
+# a buffer the page decoded into, which joins `strings.buffers`; either only once a value
+# is too long to inline. One ASCII scan covers all the values, as in `_plainbytes!`.
+function _offsetvalues!(dest::Vector{DataStrings.StringPayload}, offset::Int, count::Int,
+        strings::_StringPayloads{V}, bytes::_ByteView,
+        offsets::AbstractVector{Int}) where {V}
+    _growto!(dest, offset + count)
+    buffer = parent(bytes)
+    base = first(parentindices(bytes)[1]) - 1
+    page = buffer === parent(strings.page)
+    # Positions in a kept page count from the page's start in `buffer`.
+    pagebase = page ? first(parentindices(strings.page)[1]) - 1 : 0
+    check = V && !_isasciibytes(view(buffer,
+        (base + offsets[1]):(base + offsets[count + 1] - 1)))
+    kept = -1
+    keptbuffer = buffer
+    @inbounds for index in 1:count
+        source = base + offsets[index]
+        bytecount = offsets[index + 1] - offsets[index]
+        check && (isvalid(String, view(buffer, source:(source + bytecount - 1))) ||
+            throw(FormatError("STRING value contains invalid UTF-8")))
+        if bytecount <= DataStrings.INLINE_MAX
+            dest[offset + index] = DataStrings.inline_payload(buffer, source, bytecount)
+        else
+            if kept < 0
+                page || push!(strings.buffers, buffer)
+                kept = page ? _keptpage!(strings) : length(strings.buffers) - 1
+                keptbuffer = strings.buffers[kept + 1]
+            end
+            pageposition = source - pagebase
+            dest[offset + index] = DataStrings.view_payload(keptbuffer, pageposition,
+                bytecount, kept, pageposition - 1)
+        end
+    end
+    return
 end
 
 # An encoding the format version this reader implements does not define, such as ALP
@@ -630,8 +691,9 @@ function _pagevalues!(dest::Vector{L}, offset::Int, count::Int, ::Type{P}, conve
         return _dictionary!(dest, offset, count, dictionary, buffers.indices, bytes,
             position, stop)
     end
-    values, position = _decodeothervalues(P, encoding, bytes, count, width, position,
-        limits)
+    P === Vector{UInt8} && return _bytearrayvalues!(dest, offset, count, convert, width,
+        encoding, bytes, position, limits)
+    values, position = _decodeothervalues(P, encoding, bytes, count, position, limits)
     _growto!(dest, offset + count)
     for index in 1:count
         dest[offset + index] = _convertvalue(convert, values[index])
