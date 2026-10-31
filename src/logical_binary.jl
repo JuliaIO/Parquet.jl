@@ -214,24 +214,11 @@ function _uuidfrombytes(bytes::AbstractVector{UInt8})
     return UUIDs.UUID(value)
 end
 
-function _uuidbytes(value::UUIDs.UUID)
-    raw = UInt128(value)
-    bytes = Vector{UInt8}(undef, 16)
-    for index in eachindex(bytes)
-        shift = 8 * (length(bytes) - index)
-        bytes[index] = UInt8((raw >> shift) & 0xff)
-    end
-    return bytes
-end
+_uuidbytes(value::UUIDs.UUID) = collect(_UUIDBytes()(value))
 
 function _float16frombytes(bytes::AbstractVector{UInt8})
     bits = UInt16(bytes[1]) | (UInt16(bytes[2]) << 8)
     return reinterpret(Float16, bits)
-end
-
-function _float16bytes(value::Float16)
-    bits = reinterpret(UInt16, value)
-    return UInt8[UInt8(bits & 0xff), UInt8(bits >> 8)]
 end
 
 function _readuint32le(bytes::AbstractVector{UInt8}, offset::Int)
@@ -331,7 +318,7 @@ function _binaryphysicalvalue(kind::Symbol, element::Metadata.SchemaElement, val
         value isa Float16 ||
             throw(ArgumentError("FLOAT16 column $(repr(element.name)) contains " *
                 "a non-Float16 value"))
-        return _float16bytes(value)
+        return collect(_Float16Bytes()(value))
     elseif kind === :json
         value isa JSONValue ||
             throw(ArgumentError("JSON column $(repr(element.name)) contains an untagged value"))

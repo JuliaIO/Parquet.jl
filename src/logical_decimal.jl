@@ -291,11 +291,7 @@ function _toparquetdecimal(element::Metadata.SchemaElement,
     width <= sizeof(T) || return nothing
     unscaled = DataDecimals.unscaled(value)
     _fitsbytes(unscaled, width) || _decimalfiterror(unscaled, "$width signed bytes")
-    bytes = Vector{UInt8}(undef, width)
-    for index in 1:width
-        bytes[index] = (unscaled >> (8 * (width - index))) % UInt8
-    end
-    return bytes
+    return UInt8[(unscaled >> (8 * (width - index))) % UInt8 for index in 1:width]
 end
 
 # DECIMAL values of precision up to 76 decode straight into the storage integer `T` of

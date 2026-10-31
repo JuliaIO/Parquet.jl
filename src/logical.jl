@@ -35,30 +35,17 @@ function _incompatibleannotation(element::Metadata.SchemaElement)
     end
 end
 
+# The kind of the leaf's annotation, from its LogicalType or, without one, its
+# ConvertedType; `_IncompatibleAnnotation` when its physical type cannot carry it.
 function _annotationkind(element::Metadata.SchemaElement)
     element.type_ == Metadata.Type.INT96 && return :int96
-    logical = element.logicalType
-    if logical !== nothing
-        if logical.STRING !== nothing
-            _requirelogicalphysical(element, Metadata.Type.BYTE_ARRAY)
-            return :string
-        elseif logical.DATE !== nothing
-            _requirelogicalphysical(element, Metadata.Type.INT32)
-            return :date
-        end
-        kind = _temporalannotationkind(element)
-        kind === nothing || return kind
-        kind = _binaryannotationkind(element)
-        kind === nothing || return kind
-        kind = _decimallogicalkind(element)
-        kind === nothing || return kind
-        return nothing
-    end
-    converted = element.converted_type
-    if converted == Metadata.ConvertedType.UTF8
+    logical, converted = element.logicalType, element.converted_type
+    if logical === nothing ? converted == Metadata.ConvertedType.UTF8 :
+            logical.STRING !== nothing
         _requirelogicalphysical(element, Metadata.Type.BYTE_ARRAY)
         return :string
-    elseif converted == Metadata.ConvertedType.DATE
+    elseif logical === nothing ? converted == Metadata.ConvertedType.DATE :
+            logical.DATE !== nothing
         _requirelogicalphysical(element, Metadata.Type.INT32)
         return :date
     end
@@ -66,9 +53,7 @@ function _annotationkind(element::Metadata.SchemaElement)
     kind === nothing || return kind
     kind = _binaryannotationkind(element)
     kind === nothing || return kind
-    kind = _decimallogicalkind(element)
-    kind === nothing || return kind
-    return nothing
+    return _decimallogicalkind(element)
 end
 
 function _logicalkind(node::SchemaNode)
