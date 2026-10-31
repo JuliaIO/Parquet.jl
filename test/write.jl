@@ -1157,3 +1157,13 @@ end
     end
     @test occursin("\"lists.element\"", err.msg)
 end
+
+@testset "dictionary rows must all have the first row's keys" begin
+    rows = [Dict("a" => 1, "b" => 2), Dict("a" => 3, "b" => 4), Dict("a" => 5)]
+    @test_throws "row 3 has no entry for column \"b\"" Parquet.write(IOBuffer(), rows)
+    symbols = [Dict(:a => 1, :b => 2), Dict(:a => 3)]
+    @test_throws "row 2 has no entry for column :b" Parquet.write(IOBuffer(), symbols)
+    complete = [Dict("a" => 1, "b" => missing), Dict("a" => 3, "b" => 4)]
+    table = Parquet.Table(take!(Parquet.write(IOBuffer(), complete)))
+    @test isequal(Tables.columntable(table), (a=[1, 3], b=[missing, 4]))
+end

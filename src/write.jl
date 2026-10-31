@@ -226,9 +226,18 @@ function _collectrows(table)
     try
         return Tables.columns(table)
     catch err
+        # Tables reads the first row's keys from every dictionary row.
+        err isa KeyError && table isa AbstractVector{<:AbstractDict} &&
+            throw(_dictrowerror(table, err.key))
         err isa ArgumentError && occursin("AbstractRow", err.msg) || rethrow()
         throw(ArgumentError(message))
     end
+end
+
+function _dictrowerror(rows::AbstractVector, key)
+    row = findfirst(row -> !haskey(row, key), rows)
+    return ArgumentError("row $row has no entry for column $(repr(key)); every row must " *
+        "have the keys of the first row (use missing for a null value)")
 end
 
 Base.@nospecializeinfer function _writeinputcolumns(table, limits::Limits)
