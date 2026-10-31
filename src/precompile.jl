@@ -83,7 +83,9 @@ using PrecompileTools: @compile_workload, @setup_workload
             readback = Table(path; scan=Tables.Scan(select=(first(keys(table)),)))
             close(readback)
         end
-        Tables.columns(Table(pyarrowdecimal))
+        decimals = Table(pyarrowdecimal)
+        Tables.columns(decimals)
+        write(IOBuffer(), decimals)
         bytes = take!(write(IOBuffer(), scalars))
         readback = Table(bytes; scan=Tables.Scan(select=(:i64, :str),
             filter=Tables.col(:i64) > 0, limit=2))
@@ -101,6 +103,36 @@ using PrecompileTools: @compile_workload, @setup_workload
             end
             Tables.columns(Table(bytes; limit=3))
         end
+        # The read keywords on a path, for files without a page index, as pyarrow and
+        # DuckDB write by default.
+        path = joinpath(dir, "optional.parquet")
+        Base.write(path, take!(write(IOBuffer(), optional; rowgroupsize=16, pagesize=64,
+            pageindex=false)))
+        Table(path)
+        Table(path; select=[:i64, :str])
+        Table(path; select=(:date,))
+        Table(path; drop=[:str])
+        Table(path; limit=3)
+        Table(path; filter=Tables.col(:i64) < 2)
+        file = File(path)
+        for table in file
+        end
+        close(file)
+        decimalpath = joinpath(dir, "decimal.parquet")
+        Base.write(decimalpath, pyarrowdecimal)
+        Table(decimalpath; limit=1)
+        Table(decimalpath; filter=Tables.col(:d) > 0)
+        # `Parquet.read` with a stand-in sink, and the DataAPI metadata reads that it and
+        # `DataFrame(Parquet.Table(path))` make.
+        Parquet.read(path, identity)
+        readback = Table(take!(write(IOBuffer(), scalars; metadata=Dict("key" => "value"),
+            colmetadata=Dict(:i64 => Dict("key" => "value")))))
+        for key in DataAPI.metadatakeys(readback)
+            DataAPI.metadata(readback, key; style=true)
+        end
+        for (column, keys) in DataAPI.colmetadatakeys(readback), key in keys
+            DataAPI.colmetadata(readback, column, key; style=true)
+        end
         Writer(joinpath(dir, "writer.parquet")) do writer
             write(writer, optional)
             write(writer, optional)
@@ -110,7 +142,10 @@ using PrecompileTools: @compile_workload, @setup_workload
         # the other columns, of every scalar type and of the common optional ones.
         write(joinpath(dir, "strings"), scalars; partitionby=:str)
         write(joinpath(dir, "integers"), (id=scalars.i64, text=scalars.str,
-            maybe=optional.i64, name=optional.str, x=optional.f64); partitionby=:id)
+            maybe=optional.i64, name=optional.str, x=optional.f64, day=optional.date,
+            price=optional.dec); partitionby=:id)
+        Table(joinpath(dir, "strings"))
+        Table(joinpath(dir, "integers"); filter=Tables.col(:maybe) < 2)
     end
     # Interned schema names are per-process state; the image must start without them.
     lock(_SCHEMA_NAME_REGISTRY.lock) do
