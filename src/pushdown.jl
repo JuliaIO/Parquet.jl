@@ -120,10 +120,16 @@ function _bindscan(bound::Tables.BoundScan, types::AbstractDict{Symbol,Type})
         bound.offset, bound.validate)
 end
 
-# The element type a filter on the top-level field `node` compares with, or `nothing`
-# for a nested field.
+# The element type a filter on the top-level field `node` compares with; for a list,
+# struct, or map field, `ListValue`, `StructValue`, or `MapValue`, whose kind
+# `_filterkind` gives.
 function _filtertype(node::SchemaNode, limits::Limits, options::_ReadOptions)
-    isempty(node.children) && node.max_repetition_level == 0 || return nothing
+    if !isempty(node.children) || node.max_repetition_level > 0
+        node.element.repetition_type == Metadata.FieldRepetitionType.REPEATED &&
+            return ListValue
+        kind, _ = _nestedgroupkind(node)
+        return kind === :list ? ListValue : kind === :map ? MapValue : StructValue
+    end
     convert, L = _valueconverter(node, limits, options)
     convert isa _StringPayloads{true} && return options.stringtype
     convert isa _StringPayloads{false} && return DataStrings.DataBytes
@@ -142,8 +148,11 @@ function _bindfilter(expr, types::AbstractDict{Symbol,Type})
         T === nothing && return expr
         S = Base.nonmissingtype(T)
         S === Union{} && return expr
+        kind = _filterkind(S)
+        kind in (:list, :struct, :map) && throw(ArgumentError(
+            "column $ref is a $kind column; filters compare flat columns"))
         if expr isa Tables.StrPred
-            _filterkind(S) in (nothing, :string) || throw(ArgumentError(
+            kind in (nothing, :string) || throw(ArgumentError(
                 "the filter matches text in column $ref, which holds $S values"))
             return expr
         elseif expr isa Tables.Cmp
@@ -161,10 +170,13 @@ function _bindin(expr::Tables.In, ref::Symbol, ::Type{S}) where {S}
 end
 
 # What a column of `T` values compares with: values of the same kind, or anything for a
-# kind not listed.
+# kind not listed. A Symbol is text: a Symbol column writes as STRING.
 _filterkind(::Type{T}) where {T} =
+    T <: ListValue ? :list :
+    T <: Union{NamedTuple,StructValue} ? :struct :
+    T <: MapValue ? :map :
     T <: Real ? :number :
-    T <: AbstractString ? :string :
+    T <: Union{AbstractString,Symbol} ? :string :
     T <: AbstractChar ? :char :
     T <: Durations.ZonedTimestamp ? :zoned :
     T <: Union{Dates.Date,Dates.DateTime,Durations.Timestamp} ? :local :
@@ -190,7 +202,7 @@ function _bindliteral(name::Symbol, ::Type{S}, value) where {S}
     column === nothing || literal === nothing || column === literal ||
         throw(ArgumentError("the filter compares column $name, which holds $S values, " *
             "with $(repr(value))::$(typeof(value))"))
-    return value
+    return value isa Symbol && column === :string ? String(value) : value
 end
 
 _timestampperiod(::Durations.Timestamp{P}) where {P} = P

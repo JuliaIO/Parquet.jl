@@ -65,7 +65,9 @@ Predicates are the `Tables.col` family: [`Parquet.col`](@ref) with `<`, `<=`, `>
 [`Parquet.colin`](@ref) for membership; and [`Parquet.isnull`](@ref) for missing values.
 
 A literal must be of its column's kind: comparing a string column with a number is an
-`ArgumentError` that names both types. A `Date`, `DateTime`, or `Durations.Timestamp`
+`ArgumentError` that names both types, and a `Symbol` compares as its text. Comparisons
+take flat columns; one on a list, struct, or map column is an `ArgumentError`, while
+`Parquet.isnull` works on any column. A `Date`, `DateTime`, or `Durations.Timestamp`
 compared with a UTC timestamp column (pandas' time-zone-aware data, DuckDB's
 TIMESTAMPTZ) is that time in UTC. A column in another zone needs a
 `Durations.ZonedTimestamp`, and the error says how to write one.

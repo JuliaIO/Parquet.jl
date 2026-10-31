@@ -1305,8 +1305,9 @@ and for values the operator forms of [`Parquet.col`](@ref) do not cover, such as
 and timestamps: `Parquet.colcmp(>=, Parquet.col(:day), Date(2025, 1, 1))`.
 
 A read checks `value` against the column's type: a value of another kind, such as a
-number for a string column, is an `ArgumentError`, and a `Date`, `DateTime`, or
-`Durations.Timestamp` compared with a UTC timestamp column is that time in UTC.
+number for a string column, is an `ArgumentError`, a `Symbol` is its text, and a `Date`,
+`DateTime`, or `Durations.Timestamp` compared with a UTC timestamp column is that time in
+UTC. List, struct, and map columns are not compared.
 """
 const colcmp = Tables.colcmp
 

@@ -494,6 +494,37 @@ end
     end
 end
 
+@testset "pushdown: Symbol literals compare as text; nested columns are refused" begin
+    table = (id=1:4, city=[:Oslo, :Lima, :Oslo, :Pune],
+        samples=[Int32[1], Int32[], Int32[2, 3], missing], s=[(a=i,) for i in 1:4],
+        m=[Dict("k" => 1), Dict("k" => 2), Dict{String,Int}(), Dict("j" => 0)])
+    bytes = pdbytes(table; rowgroupsize=2)
+    lake = mktempdir()
+    Parquet.write(lake, (table..., zone=["A", "B", "A", "B"]); partitionby=:zone)
+    for source in (bytes, lake)
+        read(filter) = sort(Parquet.Table(source; filter=filter, select=[:id]).id)
+        @test read(Parquet.colcmp(==, Parquet.col(:city), :Oslo)) == [1, 3]
+        @test read(Parquet.colcmp(>, Parquet.col(:city), :Oslo)) == [4]
+        @test read(Parquet.colin(Parquet.col(:city), [:Lima, :Pune])) == [2, 4]
+        @test_throws "with :Oslo::Symbol" read(Parquet.colcmp(==, Parquet.col(:id), :Oslo))
+        for (column, kind) in ((:samples, "list"), (:s, "struct"), (:m, "map"))
+            @test_throws "column $column is a $kind column; filters compare flat columns" read(
+                Parquet.colcmp(==, Parquet.col(column), 1))
+        end
+        @test_throws "column samples is a list column" read(Parquet.col(:samples) > 1)
+        @test_throws "column samples is a list column" read(
+            Parquet.colin(Parquet.col(:samples), [1]))
+        @test_throws "column s is a struct column" read(startswith(Parquet.col(:s), "a"))
+        # A null check is not a comparison.
+        @test read(Parquet.isnull(Parquet.col(:samples))) == [4]
+    end
+    @test Parquet.Table(lake; filter=Parquet.colcmp(==, Parquet.col(:zone), :B)).id == [2, 4]
+    corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
+    legacy = joinpath(corpus, "data", "repeated_primitive_no_list.parquet")
+    isfile(legacy) && @test_throws "column Int32_list is a list column" Parquet.Table(legacy;
+        filter=Parquet.colcmp(==, Parquet.col(:Int32_list), 1))
+end
+
 @testset "pushdown: old parquet-mr decimal statistics stored as bytes" begin
     # parquet-mr 1.8.2 compared FIXED_LEN_BYTE_ARRAY decimals as signed bytes, so its
     # statistics say min 2.00 where the data holds 1.00. They must not prune.
