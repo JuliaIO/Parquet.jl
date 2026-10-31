@@ -583,6 +583,22 @@ end
     # The same through the partitions of one source.
     parts = Tables.partitioner([(id=[1], note=[missing]), (id=[2], note=["x"])])
     @test isequal(wrcolumn(take!(Parquet.write(IOBuffer(), parts)), :note), [missing, "x"])
+    # An all-missing column later typed Int64 is an integer column, not a duration: the
+    # ARROW:schema gets no hint for it.
+    function nohints(bytes)
+        file = Parquet.File(bytes)
+        return isempty(Parquet._arrowhints(file.metadata, Parquet.Schema(file.metadata),
+            Parquet.Limits()))
+    end
+    bytes = take!(Parquet.write(IOBuffer(), Tables.partitioner([(a=[missing],), (a=[1],)])))
+    @test isequal(wrcolumn(bytes, :a), [missing, 1]) && nohints(bytes)
+    @test eltype(wrcolumn(bytes, :a)) === Union{Missing,Int64}
+    bytes = take!(Parquet.Writer(IOBuffer()) do writer
+        Parquet.write(writer, (a=Any[missing, missing], b=[1.5, 2.5]))
+        Parquet.write(writer, (a=[3, 4], b=[3.5, 4.5]))
+    end)
+    @test isequal(wrcolumn(bytes, :a), [missing, missing, 3, 4]) && nohints(bytes)
+    @test eltype(wrcolumn(bytes, :a)) === Union{Missing,Int64}
     # A null column cannot become nested once null pages are written.
     @test_throws "cannot become nested" Parquet.Writer(IOBuffer()) do writer
         Parquet.write(writer, (note=[missing],))

@@ -345,7 +345,10 @@ _arrowhint(::Type{Int128}) = Int128
 _arrowhint(::Type{UInt128}) = UInt128
 
 function _writearrowhint!(hints::Dict{Vector{String},Any}, path::Vector{String}, T::Type)
-    hint = _arrowhint(Base.nonmissingtype(T))
+    S = Base.nonmissingtype(T)
+    # A column of only `missing` has no value type to hint (`Union{}` matches every method).
+    S === Union{} && return hints
+    hint = _arrowhint(S)
     hint === nothing || (hints[path] = hint)
     return hints
 end
