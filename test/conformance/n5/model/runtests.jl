@@ -1,5 +1,4 @@
 using Parquet
-using SHA
 using Test
 
 include(joinpath(@__DIR__, "N5ConformanceModel.jl"))
@@ -890,7 +889,6 @@ end
         @test fixture.schema == case.schema
         @test fixture.paths == case.paths
         @test isequal(fixture.rows, case.rows)
-        @test fixture.sha256 == bytes2hex(SHA.sha256(fixture.bytes))
         table = Parquet.Table(fixture.bytes)
         try
             @test Parquet._tablerows(table) == length(case.rows)

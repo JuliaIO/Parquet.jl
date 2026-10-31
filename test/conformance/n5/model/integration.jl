@@ -179,7 +179,6 @@ struct N5PropertyCodecFixture
     pageversion::Symbol
     codec::Symbol
     filename::String
-    sha256::String
     bytes::Vector{UInt8}
     schema::Vector{MD.SchemaElement}
     paths::Vector{Vector{String}}
@@ -211,7 +210,7 @@ function n5propertycodecfixture(case::N5PropertyCase, codec::Symbol)
     filename = string(case.name, "-", case.pageversion, "-", codec,
         ".parquet")
     return N5PropertyCodecFixture(case.id, case.name, case.pageversion, codec,
-        filename, bytes2hex(SHA.sha256(bytes)), bytes, canonicalschema,
+        filename, bytes, canonicalschema,
         case.paths, case.rows)
 end
 
