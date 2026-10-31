@@ -483,64 +483,6 @@ function _nestedwritefixedpayload(element::Metadata.SchemaElement, value,
     return
 end
 
-function _nestedwritedecimalcheck(element::Metadata.SchemaElement, value,
-        limits::Limits)
-    value isa DataDecimals.AbstractDecimal && (value = Decimal(
-        BigInt(DataDecimals.unscaled(value)), DataDecimals.scale(value)))
-    value isa Decimal || throw(ArgumentError(
-        "DECIMAL field $(repr(element.name)) contains a non-Decimal value"))
-    _, scale = something(_decimalparameters(element))
-    value.scale == scale || throw(ArgumentError(
-        "DECIMAL field $(repr(element.name)) requires scale $scale, got " *
-        "$(value.scale)"))
-    unscaled = value.unscaled
-    physical = element.type_
-    if physical == Metadata.Type.INT32
-        typemin(Int32) <= unscaled <= typemax(Int32) || _decimalfiterror(unscaled, "INT32")
-        return
-    elseif physical == Metadata.Type.INT64
-        typemin(Int64) <= unscaled <= typemax(Int64) || _decimalfiterror(unscaled, "INT64")
-        return
-    end
-    width = physical == Metadata.Type.FIXED_LEN_BYTE_ARRAY ?
-        Int(element.type_length) : _twoscomplementwidth(value.unscaled)
-    _checklimit(:decimal_bytes, width, limits.max_decimal_bytes)
-    _checklimit(:string_bytes, width, limits.max_string_bytes)
-    return
-end
-
-function _nestedwritebinarycheck(kind::Symbol,
-        element::Metadata.SchemaElement, value, limits::Limits)
-    if kind === :enum
-        value isa AbstractString || throw(ArgumentError(
-            "ENUM field $(repr(element.name)) contains a non-string value"))
-        _checklimit(:string_bytes, ncodeunits(value), limits.max_string_bytes)
-    elseif kind === :uuid
-        value isa UUIDs.UUID || throw(ArgumentError(
-            "UUID field $(repr(element.name)) contains a non-UUID value"))
-    elseif kind === :float16
-        value isa Float16 || throw(ArgumentError(
-            "FLOAT16 field $(repr(element.name)) contains a non-Float16 value"))
-    elseif kind === :json
-        value isa JSONValue || throw(ArgumentError(
-            "JSON field $(repr(element.name)) contains an untagged value"))
-        _validatejson(value.bytes, limits, ArgumentError)
-    elseif kind === :bson
-        value isa BSONValue || throw(ArgumentError(
-            "BSON field $(repr(element.name)) contains an untagged value"))
-        _validatebson(value.bytes, limits, ArgumentError)
-    elseif kind === :interval
-        value isa Durations.Duration || throw(ArgumentError(
-            "INTERVAL field $(repr(element.name)) contains a non-Duration value"))
-    elseif kind === :unknown
-        throw(ArgumentError(
-            "UNKNOWN field $(repr(element.name)) can contain only missing"))
-    else
-        throw(ArgumentError("unsupported binary logical kind $kind"))
-    end
-    return
-end
-
 # Validates one present value against its leaf element and returns its physical value;
 # BYTE_ARRAY and FIXED_LEN_BYTE_ARRAY values become private byte vectors.
 function _nestedwritephysical(kind, element::Metadata.SchemaElement, value,
@@ -555,11 +497,7 @@ function _nestedwritephysical(kind, element::Metadata.SchemaElement, value,
         value isa Dates.Date || throw(ArgumentError(
             "DATE field $(repr(element.name)) contains a non-Date value"))
         return _toparquetdate(value)
-    elseif kind === :decimal
-        _nestedwritedecimalcheck(element, value, limits)
-    elseif kind isa Symbol
-        _nestedwritebinarycheck(kind, element, value, limits)
-    else
+    elseif kind === nothing
         physical = element.type_
         if physical == Metadata.Type.BYTE_ARRAY
             value isa AbstractVector{UInt8} || throw(ArgumentError(
