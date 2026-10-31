@@ -5,10 +5,6 @@
 const _PAGE_ROW_LIMIT = 20_000
 # ... and a chunk stops dictionary encoding once its dictionary exceeds this many bytes.
 const _DICTIONARY_LIMIT = 1024 * 1024
-# A chunk's dictionary probe stops early when the first _PROBE_PREFIX values of its first
-# page hold more than _PROBE_DISTINCT (95%) distinct values.
-const _PROBE_PREFIX = 4096
-const _PROBE_DISTINCT = 3891
 # Byte-array ColumnIndex bounds longer than this are truncated (parquet-mr's default).
 const _INDEX_BOUND_BYTES = 64
 
@@ -959,21 +955,7 @@ function _encodepagevalues!(chunk::_ChunkWriter)
     dictionary = chunk.dictionary
     count = _buffercount(values)
     indices = resize!(chunk.indices, count)
-    first = 1
-    if state == _DICT_PROBING && count > _PROBE_PREFIX
-        # A probe page whose first _PROBE_PREFIX values are nearly all distinct would not
-        # be smaller with a dictionary, so the rest of the page is not hashed. Repeated
-        # values, sorted runs, and short cycles all show up within the prefix.
-        _dictionaryencode!(indices, dictionary, values, 1, _PROBE_PREFIX)
-        if _dictionarycount(dictionary) > _PROBE_DISTINCT
-            chunk.state = _DICT_OFF
-            _resetdictionary!(dictionary)
-            _plainpayload!(body, values)
-            return body, Metadata.Encoding.PLAIN
-        end
-        first = _PROBE_PREFIX + 1
-    end
-    _dictionaryencode!(indices, dictionary, values, first, count)
+    _dictionaryencode!(indices, dictionary, values, 1, count)
     bitwidth = _indexbitwidth(_dictionarycount(dictionary))
     push!(body, UInt8(bitwidth))
     _encodehybrid!(body, chunk.indices, bitwidth)

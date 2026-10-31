@@ -439,6 +439,16 @@ end
     @test WRMD.Encoding.RLE_DICTIONARY in encodings([distinct[cld(i, 4)] for i in 1:rows])
     @test !(WRMD.Encoding.RLE_DICTIONARY in encodings(["s$i" for i in distinct]))
     @test WRMD.Encoding.RLE_DICTIONARY in encodings(["s$(i % 3000)" for i in 1:rows])
+    # Values that cycle slower than a page's first few thousand rows still take the
+    # dictionary, far below their PLAIN size; a sorted unique id column still does not.
+    chunk(values) = only(wrmetadata(take!(Parquet.write(IOBuffer(), (v=values,);
+        compress=nothing))).row_groups).columns[1].meta_data
+    cycling = chunk([string("v", i % 5000) for i in 1:50_000])
+    @test WRMD.Encoding.RLE_DICTIONARY in cycling.encodings
+    @test cycling.total_compressed_size < (50_000 * (4 + 5)) ÷ 2
+    ids = chunk(collect(Int64, 1:50_000))
+    @test !(WRMD.Encoding.RLE_DICTIONARY in ids.encodings)
+    @test ids.total_compressed_size < 50_000 * 8 + 1_000
 end
 
 @testset "the generated ARROW:schema carries time zones and durations" begin
