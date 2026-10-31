@@ -27,16 +27,6 @@ function _requirebytes(bytes::AbstractVector{UInt8}, offset::Integer, count::Int
     return
 end
 
-function _readlittle(::Type{U}, bytes::AbstractVector{UInt8}, offset::Int) where {U<:Unsigned}
-    width = sizeof(U)
-    _requirebytes(bytes, offset, width)
-    value = zero(U)
-    @inbounds for index in 0:(width - 1)
-        value |= U(bytes[offset + index]) << (8 * index)
-    end
-    return value, offset + width
-end
-
 function _writelittle!(output::Vector{UInt8}, value::U) where {U<:Unsigned}
     @inbounds for index in 0:(sizeof(U) - 1)
         push!(output, UInt8((value >> (8 * index)) & U(0xff)))
@@ -58,10 +48,6 @@ end
 
 function _plainbits(::Type{Float64})
     return UInt64
-end
-
-function _fromplainbits(::Type{T}, value::U) where {T,U<:Unsigned}
-    return reinterpret(T, value)
 end
 
 function _toplainbits(::Type{U}, value::T) where {U<:Unsigned,T}

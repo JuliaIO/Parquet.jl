@@ -733,7 +733,7 @@ end
 function _onerun(bytes::_ByteView, start::Int, stop::Int, count::Int, bitwidth::Int,
         value::Int)
     count > 0 && start < stop || return false
-    header, position = _readhybridvarint(bytes, start)
+    header, position = _readuleb128(bytes, start)
     iseven(header) && count <= header >> 1 <= typemax(Int32) || return false
     width = cld(bitwidth, 8)
     position + width == stop || return false
@@ -1093,7 +1093,7 @@ function _presentlevels(levels::_ByteView, start::Int, stop::Int, count::Int,
     position = start
     while filled < count
         position < stop || throw(FormatError("hybrid stream ended before all values"))
-        header, position = _readhybridvarint(levels, position)
+        header, position = _readuleb128(levels, position)
         runs = header >> 1
         runs > 0 || throw(FormatError("zero-length hybrid run"))
         remaining = count - filled
@@ -1194,7 +1194,7 @@ function _scatterruns!(output::Vector{O}, offset::Int, levels::_ByteView, start:
     next = 0
     position = start
     @inbounds while filled < count
-        header, position = _readhybridvarint(levels, position)
+        header, position = _readuleb128(levels, position)
         runs = header >> 1
         if isodd(header)
             produced = min(8 * Int(runs), count - filled)
@@ -1245,7 +1245,7 @@ function _scatterunion!(output::Vector{Union{Missing,L}}, offset::Int, levels::_
         next = 0
         position = start
         @inbounds while filled < count
-            header, position = _readhybridvarint(levels, position)
+            header, position = _readuleb128(levels, position)
             runs = header >> 1
             if isodd(header)
                 produced = min(8 * Int(runs), count - filled)
@@ -1410,8 +1410,8 @@ BYTE_ARRAY and FIXED_LEN_BYTE_ARRAY values are `Vector{UInt8}` at this physical 
 function readcolumn(src::AbstractSource, chunk::Metadata.ColumnChunk, node::SchemaNode, footeroffset::Integer;
     limits::Limits=Limits(), budget::_ByteBudget=_ByteBudget(limits),
     expected_rows=nothing)
-    node.max_repetition_level == 0 ||
-        throw(FormatError("repeated columns are not supported yet"))
+    node.max_repetition_level == 0 || throw(FormatError(
+        "leaf $(join(node.path, '.')) is repeated; readcolumn decodes flat columns only"))
     md = _chunkmetadata(chunk, node)
     T = _physicaleltype(md.type_)
     start, stop = _leafchunkrange(src, md, footeroffset, limits)

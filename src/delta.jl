@@ -14,20 +14,6 @@ struct DeltaHeader
     first::Int64
 end
 
-function _readuleb128(bytes::AbstractVector{UInt8}, offset::Int)
-    value = UInt64(0)
-    position = offset
-    for index in 0:9
-        _requirebytes(bytes, position, 1)
-        byte = bytes[position]
-        position += 1
-        index == 9 && byte > 0x01 && throw(FormatError("delta varint overflows 64 bits"))
-        value |= UInt64(byte & 0x7f) << (7 * index)
-        iszero(byte & 0x80) && return value, position
-    end
-    throw(FormatError("delta varint is longer than 10 bytes"))
-end
-
 function _readzigzag(bytes::AbstractVector{UInt8}, offset::Int)
     raw, position = _readuleb128(bytes, offset)
     return reinterpret(Int64, (raw >> 1) ⊻ (-(raw & 0x01))), position

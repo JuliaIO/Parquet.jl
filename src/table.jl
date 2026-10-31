@@ -302,8 +302,9 @@ function _readflattable(file::File, metadata::Metadata.FileMetaData, schema::Sch
     tasks = Tuple{Int,Int}[]
     backed = falses(length(fields))
     for (fieldindex, node) in enumerate(fields)
-        node.max_definition_level in (0, 1) ||
-            throw(FormatError("nested definition levels are not supported yet"))
+        node.max_definition_level in (0, 1) || throw(AssertionError(
+            "flat field $(node.element.name) has definition level " *
+            "$(node.max_definition_level)"))
         backed[fieldindex] = _flatchunksbacked(metadata, node)
         if backed[fieldindex]
             append!(tasks, (fieldindex, rowindex) for rowindex in eachindex(starts))

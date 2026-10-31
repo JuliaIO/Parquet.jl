@@ -235,6 +235,8 @@ function _PathState(path::_LeafPath, rows::Int, entries::Int, buffers::_PageBuff
         zeros(Int, path.depth + 1), zeros(UInt64, items), bits, offsets)
 end
 
+# Sibling leaves agree on a shared node when the 64-bit FNV-1a hashes of their offsets or
+# validity bits match (`_buildfield`): a probabilistic check by design.
 @inline _mixhash(hash::UInt64, value::UInt64) = (hash ⊻ value) * 0x00000100000001b3
 
 function _hashwords(words::Vector{<:Union{UInt64,Int}})

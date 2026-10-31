@@ -1,15 +1,17 @@
-function _readhybridvarint(bytes::AbstractVector{UInt8}, offset::Int)
+# Reads the unsigned LEB128 varint at `offset` (hybrid run headers, delta headers);
+# returns its value and the position after it.
+function _readuleb128(bytes::AbstractVector{UInt8}, offset::Int)
     value = UInt64(0)
     position = offset
     for index in 0:9
         _requirebytes(bytes, position, 1)
         byte = bytes[position]
         position += 1
-        index == 9 && byte > 0x01 && throw(FormatError("hybrid run header overflows UInt64"))
+        index == 9 && byte > 0x01 && throw(FormatError("ULEB128 varint overflows 64 bits"))
         value |= UInt64(byte & 0x7f) << (7 * index)
         iszero(byte & 0x80) && return value, position
     end
-    throw(FormatError("unterminated hybrid run header"))
+    throw(FormatError("ULEB128 varint is longer than 10 bytes"))
 end
 
 function _writehybridvarint!(output::Vector{UInt8}, value::UInt64)
@@ -102,7 +104,7 @@ function _decodehybrid!(output::Vector{U}, offset::Int, count::Int, bitwidth::In
     filled = 0
     while filled < count
         position < stop || throw(FormatError("hybrid stream ended before all values"))
-        header, position = _readhybridvarint(bytes, position)
+        header, position = _readuleb128(bytes, position)
         runs = header >> 1
         runs > 0 || throw(FormatError("zero-length hybrid run"))
         remaining = count - filled
@@ -140,8 +142,9 @@ end
 # Start and end of a hybrid stream at `position`, after its 4-byte length when prefixed.
 function _hybridbounds(bytes::AbstractVector{UInt8}, position::Int, length_prefix::Bool)
     length_prefix || return position, length(bytes) + 1
-    rawlength, position = _readlittle(UInt32, bytes, position)
-    bodylength = Int(rawlength)
+    _requirebytes(bytes, position, 4)
+    bodylength = Int(_readu32le(bytes, position))
+    position += 4
     _requirebytes(bytes, position, bodylength)
     return position, position + bodylength
 end
