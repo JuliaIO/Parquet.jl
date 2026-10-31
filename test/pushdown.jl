@@ -397,6 +397,16 @@ end
     file = Parquet.File(bytes; filter=Parquet.col(:a) > 750, limit=120)
     @test [Tables.rowcount(table) for table in file] == [50, 70]
     close(file)
+    # An offset skips whole row groups without yielding empty tables.
+    five = pdbytes((a=collect(1:500),); rowgroupsize=100)
+    scan = Tables.Scan(; filter=Parquet.col(:a) > 150, offset=120, limit=250)
+    file = Parquet.File(five; scan=scan)
+    @test [Tables.rowcount(table) for table in file] == [30, 100, 100]
+    @test reduce(vcat, [table.a for table in file]) == 271:500
+    close(file)
+    file = Parquet.File(five; scan=Tables.Scan(; filter=Parquet.col(:a) > 150, offset=400))
+    @test isempty(collect(file))
+    close(file)
     @test Tables.schema(Parquet.File(bytes; filter=Parquet.col(:a) > 5_000)).names == (:a,)
     @test Tables.rowcount(Parquet.Table(bytes; filter=Parquet.col(:a) > 5_000)) == 0
 end

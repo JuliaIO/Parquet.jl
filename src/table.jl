@@ -1051,22 +1051,26 @@ function Base.iterate(file::File, (groups, position)::Tuple{Vector,Int})
 end
 
 # With a filter and a row window: filter each row group, then skip and keep rows across
-# the groups until the window is filled.
+# the groups until the window is filled. A group the window skips entirely yields no table.
 function Base.iterate(file::File, (index, skip, keep)::Tuple{Int,Int,Any})
     groups = file.plan.metadata.row_groups
-    keep == 0 && return nothing
-    while index <= length(groups) && isempty(_statisticsgroups(file, index:index))
+    while index <= length(groups)
+        keep == 0 && return nothing
+        if isempty(_statisticsgroups(file, index:index))
+            index += 1
+            continue
+        end
+        budget = _ByteBudget(file.plan.limits)
+        table = _readtable(file, index:index, budget; window=(0, nothing))
+        rows = _tablerows(table)
+        drop = min(skip, rows)
+        take = keep === nothing ? rows - drop : min(keep, rows - drop)
+        skip -= drop
+        keep === nothing || (keep -= take)
         index += 1
+        take > 0 && return _slicetable(table, drop, take, budget), (index, skip, keep)
     end
-    index > length(groups) && return nothing
-    budget = _ByteBudget(file.plan.limits)
-    table = _readtable(file, index:index, budget;
-        window=(0, nothing))
-    rows = _tablerows(table)
-    drop = min(skip, rows)
-    take = keep === nothing ? rows - drop : min(keep, rows - drop)
-    return _slicetable(table, drop, take, budget),
-        (index + 1, skip - drop, keep === nothing ? nothing : keep - take)
+    return nothing
 end
 
 # The `take` rows of `table` after its first `drop`.
