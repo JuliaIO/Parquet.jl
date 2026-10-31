@@ -59,6 +59,11 @@ runs on every architecture. The interop workflow runs `test/interop/interop.py` 
 For format changes, add a small external fixture or extend that interop suite; a
 writer/reader round trip alone can conceal matching bugs.
 
+The parquet-java 1.17.1 and arrow-rs 59.2.0 files under `test/conformance/n5/golden`,
+and the record of what those libraries decoded under `test/conformance/n5/expected`,
+were produced at the producer commits pinned in `test/conformance/n5/manifest.toml`.
+The suite checks every one of them against the SHA-256 digest recorded there.
+
 Measure first-call compilation separately from warmed throughput. Report input size,
 types, compression, thread count, Julia and comparison-tool versions, allocation and
 peak-memory measurements, and machine load. Compare identical work and verify the
