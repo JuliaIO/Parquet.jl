@@ -933,14 +933,16 @@ function _scanresidual(table::Table, bound::Tables.BoundScan, limits::Limits,
             1:rows
         else
             _chargefiltermask!(budget, bound.filter, rows)
-            mask = Tables.filtermask(bound, table)
-            budget.maximum == typemax(Int64) || _chargearray!(budget, Int, count(mask))
-            findall(mask)
+            mask = _barrier(Tables.filtermask, bound, table)
+            budget.maximum == typemax(Int64) ||
+                _chargearray!(budget, Int, _barrier(count, mask)::Int)
+            _barrier(findall, mask)::Vector{Int}
         end
         skipped = min(offset, length(indices))
         rows = limit === nothing ? length(indices) - skipped :
             min(limit, length(indices) - skipped)
-        indices = view(indices, (skipped + 1):(skipped + rows))
+        indices = indices isa UnitRange{Int} ? indices[(skipped + 1):(skipped + rows)] :
+            deleteat!(resize!(indices, skipped + rows), 1:skipped)
         output = AbstractVector[]
         for position in positions
             column = columns[position]
@@ -1096,11 +1098,12 @@ function _slicetable(table::Table, drop::Int, take::Int, budget::_ByteBudget)
         _tablecolmetadata(table))
 end
 
-# Rows `range` of a column; string and byte columns keep their kind and share buffers.
-_slicecolumn(column::AbstractVector, indices::AbstractVector{Int}) = column[indices]
+# Rows `indices` of a column; string and byte columns keep their kind and share buffers.
+_slicecolumn(column::AbstractVector, indices::Union{UnitRange{Int},Vector{Int}}) =
+    column[indices]
 
 function _slicecolumn(column::Union{DataStrings.StringVector,DataStrings.BytesVector},
-        indices::AbstractVector{Int})
+        indices::Union{UnitRange{Int},Vector{Int}})
     return typeof(column)(column.payloads[indices], column.buffers, Val(:trusted))
 end
 
