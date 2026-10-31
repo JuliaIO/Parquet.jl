@@ -201,9 +201,18 @@ end
     @test occursin(":id", text) && occursin(":name", text) && length(text) < 200
     close(table)
     file = Parquet.File(bytes)
-    @test sprint(show, file) == "Parquet.File(100000 rows, 2 columns, 1 row groups)"
+    @test sprint(show, file) == "Parquet.File(100000 rows, 2 columns, 1 row group)"
     @test sprint(show, MIME("text/plain"), file) == sprint(show, file)
     close(file)
+    # The columns a read returns, in the plural only when there are several.
+    @test sprint(show, Parquet.File(bytes; select=[:id])) ==
+        "Parquet.File(100000 rows, 1 column, 1 row group)"
+    @test sprint(show, Parquet.Table(bytes; select=[:id], limit=1)) ==
+        "Parquet.Table(1 row, 1 column)"
+    @test sprint(show, MIME("text/plain"), Parquet.Table(bytes; select=Symbol[])) ==
+        "Parquet.Table with 100000 rows and 0 columns"
+    @test sprint(show, Parquet.Dataset([bytes])) ==
+        "Parquet.Dataset(1 file, 100000 rows, 2 columns)"
 end
 
 @testset "Apache optional LIST fixture" begin
@@ -1161,6 +1170,22 @@ end
         e
     end
     @test err isa ArgumentError && occursin("Parquet.File was closed", err.msg)
+    # The schema is in the footer, so it outlives the mapping.
+    @test Tables.schema(file) == Tables.Schema((:b,), (Parquet.DataStrings.DataString,))
+    @test names(file) == ["b"]
+    filtered = Parquet.File(path; select=[:b], filter=Parquet.col(:a) > 1, limit=1)
+    close(filtered)
+    @test Tables.columnnames(filtered) == (:b,)
+    nested = Parquet.File(take!(Parquet.write(IOBuffer(), (l=[[1], Int[]],))))
+    close(nested)
+    @test Tables.schema(nested).types == (Parquet.ListValue{Int64},)
+    stream = open(path)
+    close(stream)
+    @test_throws "closed IO" Parquet.Table(stream)
+    closedbuffer = IOBuffer(read(path))
+    close(closedbuffer)
+    @test_throws "closed IO" Parquet.File(closedbuffer)
+    @test_throws "closed IO" Parquet.Table([closedbuffer])
     rm(path)
 end
 

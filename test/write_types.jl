@@ -280,6 +280,12 @@ end
     finally
         close(table)
     end
+    # A ZonedDateTime filters a zoned column; the error for a time without a zone says so.
+    bytes = wtwrite((t=times,))
+    @test length(Parquet.Table(bytes; filter=Parquet.colcmp(>, Parquet.col(:t),
+        times[1])).t) == 1
+    @test_throws "a TimeZones.ZonedDateTime, or" Parquet.Table(bytes;
+        filter=Parquet.colcmp(>, Parquet.col(:t), DateTime(2024)))
     mixed = [times[1], TimeZones.ZonedDateTime(2024, 1, 1, 9, TimeZones.tz"UTC")]
     @test_throws "column \"t\" holds ZonedDateTime values in time zones" wtwrite((t=mixed,))
     # A column of only missing stays a null column.

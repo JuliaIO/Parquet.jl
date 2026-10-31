@@ -69,8 +69,9 @@ A literal must be of its column's kind: comparing a string column with a number 
 take flat columns; one on a list, struct, or map column is an `ArgumentError`, while
 `Parquet.isnull` works on any column. A `Date`, `DateTime`, or `Durations.Timestamp`
 compared with a UTC timestamp column (pandas' time-zone-aware data, DuckDB's
-TIMESTAMPTZ) is that time in UTC. A column in another zone needs a
-`Durations.ZonedTimestamp`, and the error says how to write one.
+TIMESTAMPTZ) is that time in UTC. A column in another zone needs a time in that zone,
+a `TimeZones.ZonedDateTime` or a `Durations.ZonedTimestamp`, and the error says how to
+write one.
 
 ```@example reading
 using Dates, Durations

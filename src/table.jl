@@ -588,7 +588,8 @@ _checkreadkeywords(unknown) = isempty(unknown) || _barrier(_unknownkeywords, "re
 Open a Parquet file and decode its footer, without reading column data. The keywords
 are those of [`Parquet.Table`](@ref) and apply to every table the file yields.
 
-- `Tables.schema(file)` and `Tables.columnnames(file)` give the columns a read returns.
+- `Tables.schema(file)` and `Tables.columnnames(file)` give the columns a read returns,
+  also after `close(file)`.
 - Iterating the file yields one `Parquet.Table` per row group, so `file` is its own
   `Tables.partitions`; `length(file)` and `file[i]` give the row groups directly. With a
   filter, row groups whose statistics rule it out are skipped.
@@ -1108,8 +1109,12 @@ function Table(file::File; kw...)
         _ByteBudget(file.plan.limits))
 end
 
-# The columns a read returns, from a read of no row groups.
-Tables.schema(file::File) = Tables.schema(_readtable(file, 1:0, _ByteBudget(file.plan.limits)))
+# The columns a read returns, from a read of no row groups, which needs only the footer
+# and so works after `close(file)` too.
+function Tables.schema(file::File)
+    handle = File(file.source, file.footer, file.metadata, file.plan, false, false)
+    return Tables.schema(_readtable(handle, 1:0, _ByteBudget(file.plan.limits)))
+end
 Tables.columnnames(file::File) = Tables.schema(file).names
 
 function DataAPI.nrow(file::File)
@@ -1147,9 +1152,8 @@ function Base.show(io::IO, ::MIME"text/plain", metadata::Metadata.FileMetaData)
             element = _subtreeend(schema, element) + 1
         end
     end
-    plural(n, noun) = string(n, " ", noun, n == 1 ? "" : "s")
-    print(io, "Parquet file metadata: ", plural(metadata.num_rows, "row"), " in ",
-        plural(length(groups), "row group"), ", ", plural(length(names), "column"))
+    print(io, "Parquet file metadata: ", _plural(metadata.num_rows, "row"), " in ",
+        _plural(length(groups), "row group"), ", ", _plural(length(names), "column"))
     isempty(names) || print(io, "\n  columns: ", join(first(names, 10), ", "),
         length(names) > 10 ? ", … ($(length(names) - 10) more)" : "")
     metadata.created_by === nothing || print(io, "\n  created by: ", metadata.created_by)
@@ -1365,14 +1369,15 @@ function DataAPI.ncol(table::Table)
 end
 
 function Base.show(io::IO, table::Table)
-    print(io, "Parquet.Table(", _tablerows(table), " rows, ", DataAPI.ncol(table),
-        " columns)")
+    print(io, "Parquet.Table(", _plural(_tablerows(table), "row"), ", ",
+        _plural(DataAPI.ncol(table), "column"), ")")
     return
 end
 
 function Base.show(io::IO, ::MIME"text/plain", table::Table)
-    print(io, "Parquet.Table with ", _tablerows(table), " rows, ", DataAPI.ncol(table),
-        " columns, and schema:\n")
+    print(io, "Parquet.Table with ", _plural(_tablerows(table), "row"))
+    DataAPI.ncol(table) == 0 && return print(io, " and 0 columns")
+    print(io, ", ", _plural(DataAPI.ncol(table), "column"), ", and schema:\n")
     show(IOContext(io, :print_schema_header => false), Tables.schema(table))
     return
 end

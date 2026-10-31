@@ -1030,9 +1030,9 @@ function DataAPI.colmetadata(x::Union{File,Table,Dataset}, column::Union{Symbol,
 end
 
 function Base.show(io::IO, ds::Dataset)
-    print(io, "Parquet.Dataset(", length(ds.files), " files, ",
-        sum(file -> file.metadata.num_rows, ds.files; init=Int64(0)), " rows, ",
-        length(_datasetoutputs(ds)), " columns)")
+    print(io, "Parquet.Dataset(", _plural(length(ds.files), "file"), ", ",
+        _plural(sum(file -> file.metadata.num_rows, ds.files; init=Int64(0)), "row"), ", ",
+        _plural(length(_datasetoutputs(ds)), "column"), ")")
     return
 end
 

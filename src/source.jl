@@ -132,8 +132,11 @@ function source(bytes::AbstractVector{UInt8}; budget::_ByteBudget=_UNCAPPED)
     return MemorySource(OwnerRegion(bytes, nothing, false))
 end
 
-# An `IO` is read into memory; its bytes are charged to `budget` as they are read.
+# An `IO` is read into memory; its bytes are charged to `budget` as they are read. An IO
+# type without `isopen` is read as it is.
 function _readsourcebytes(io::IO, budget::_ByteBudget)
+    applicable(isopen, io) && !isopen(io) &&
+        throw(ArgumentError("cannot read a Parquet file from a closed IO"))
     bytes = UInt8[]
     block = Vector{UInt8}(undef, 64 * 1024)
     while !eof(io)

@@ -94,11 +94,18 @@ function _readfilemetadata(file::File, limits::Limits,
     return _decodefooter(file.footer, limits, budget)
 end
 
+# `n` and `noun`, plural unless `n` is 1: "1 row", "2 rows".
+_plural(n::Integer, noun::String) = string(n, " ", noun, n == 1 ? "" : "s")
+
+# The file's rows and row groups, and the columns a read of it returns.
 function Base.show(io::IO, file::File)
     metadata = file.metadata
-    columns = isempty(metadata.schema) ? 0 : something(metadata.schema[1].num_children, 0)
-    print(io, "Parquet.File(", metadata.num_rows, " rows, ", columns, " columns, ",
-        length(metadata.row_groups), " row groups)")
+    plan = file.plan
+    columns = plan.bound === nothing ? length(plan.schema.root.children) :
+        length(plan.bound.columns)
+    print(io, "Parquet.File(", _plural(metadata.num_rows, "row"), ", ",
+        _plural(columns, "column"), ", ", _plural(length(metadata.row_groups), "row group"),
+        ")")
     return
 end
 

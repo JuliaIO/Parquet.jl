@@ -193,8 +193,8 @@ function _bindliteral(name::Symbol, ::Type{S}, value) where {S}
             "Durations.Timestamp{Millisecond}($(repr(value)))"
         S.parameters[2] === :UTC || throw(ArgumentError("the filter compares column " *
             "$name, which holds times in zone $(S.parameters[2]), with $(repr(value)), " *
-            "which has no zone; compare with a time in that zone, such as $S($utc, " *
-            "Dates.UTC) for $(repr(value)) in UTC"))
+            "which has no zone; compare with a time in that zone: a " *
+            "TimeZones.ZonedDateTime, or $S($utc, Dates.UTC) for $(repr(value)) in UTC"))
         stamp = value isa Durations.Timestamp ? value :
             Durations.Timestamp{Dates.Millisecond}(value)
         return Durations.ZonedTimestamp{_timestampperiod(stamp),:UTC}(stamp, Dates.UTC)
