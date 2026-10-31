@@ -222,20 +222,8 @@ end
 
 function _logicalcolumnwriteelement(name, spec::_DecimalLogicalColumnSpec,
     optional::Bool, limits::Limits)
-    if spec.precision <= 9
-        physical = Metadata.Type.INT32
-        width = nothing
-    elseif spec.precision <= 18
-        physical = Metadata.Type.INT64
-        width = nothing
-    else
-        physical = Metadata.Type.FIXED_LEN_BYTE_ARRAY
-        width = _decimalwritewidth(spec.precision, limits)
-        _checklimit(:decimal_bytes, width, limits.max_decimal_bytes)
-    end
-    logical = Metadata.LogicalType(DECIMAL=Metadata.DecimalType(
-        scale=spec.scale, precision=spec.precision))
-    return _logicalwriteelement(name, physical, optional; width=width,
-        logical=logical, converted=Metadata.ConvertedType.DECIMAL,
-        scale=spec.scale, precision=spec.precision)
+    element = _decimalwriteelement(name, spec.precision, spec.scale, optional, limits)
+    width = element.type_length
+    width === nothing || _checklimit(:decimal_bytes, width, limits.max_decimal_bytes)
+    return element
 end

@@ -95,6 +95,12 @@ end
 function _decimalwriteelement(name, values::AbstractVector, optional::Bool,
     limits::Limits)
     precision, scale = _decimalwriteparameters(values)
+    return _decimalwriteelement(name, precision, scale, optional, limits)
+end
+
+# A DECIMAL(precision, scale) leaf on INT32, INT64, or the narrowest FIXED_LEN_BYTE_ARRAY.
+function _decimalwriteelement(name, precision::Int32, scale::Int32, optional::Bool,
+    limits::Limits)
     if precision <= 9
         physical = Metadata.Type.INT32
         width = nothing
