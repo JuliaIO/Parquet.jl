@@ -83,6 +83,9 @@ function _fbscalar(table::_FBTable, slot::Int, ::Type{T}, default::T) where {T}
     return position < 0 ? default : _fbload(T, table.bytes, position)
 end
 
+# A Bool field: a byte, true unless 0.
+_fbbool(table::_FBTable, slot::Int) = _fbscalar(table, slot, UInt8, 0x00) != 0x00
+
 # Target of the uoffset stored at `position`.
 _fbtarget(bytes::Vector{UInt8}, position::Int) = position + Int(_fbload(UInt32, bytes, position))
 
@@ -132,11 +135,11 @@ function _arrowfield(table::_FBTable, limits::Limits, depth::Int)
         unit = _fbscalar(typetable, 0, Int16, Int16(1))
     elseif typetable !== nothing && type == _ARROW_INT
         bitwidth = _fbscalar(typetable, 0, Int32, Int32(0))
-        signed = _fbscalar(typetable, 1, Bool, false)
+        signed = _fbbool(typetable, 1)
     end
     children = _ArrowField[_arrowfield(child, limits, depth + 1)
         for child in _fbtables(table, 5, limits)]
-    return _ArrowField(something(_fbstring(table, 0), ""), _fbscalar(table, 1, Bool, false),
+    return _ArrowField(something(_fbstring(table, 0), ""), _fbbool(table, 1),
         type, unit, timezone, bitwidth, signed, children, _arrowkeyvalues(table, 6, limits))
 end
 

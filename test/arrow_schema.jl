@@ -95,6 +95,20 @@ end
     @test only(fields).name == "f" && length(only(fields).children) == 2
 end
 
+@testset "ARROW:schema Bool bytes" begin
+    # A FlatBuffers Bool is a byte, and any byte but 0 is true: here nullable and the
+    # signedness of a 128-bit integer.
+    field = Parquet._arrowfieldobject("x", 0x02,
+        (Parquet._ARROW_INT, Parquet._fbobject(Int32(128), 0x02)), Parquet._FBObject[])
+    flat = Parquet._fbbuffer(Parquet._fbobject(Int16(4), Parquet._ARROW_SCHEMA_HEADER,
+        Parquet._fbobject(Int16(0), [field], nothing, nothing), nothing, nothing))
+    text = Parquet.Base64.base64encode(vcat(reinterpret(UInt8,
+        htol.(UInt32[0xffffffff, length(flat)])), flat))
+    decoded = only(Parquet._decodearrowschema(text, Parquet.Limits()))
+    @test decoded.nullable === true && decoded.signed === true
+    @test Parquet._int128type(decoded) === Int128
+end
+
 @testset "ARROW:schema read types" begin
     # A Julia file shaped like Polars' (UTC timestamps, an INT64 count, a local
     # timestamp) reads with the zone and duration unit Polars recorded.
