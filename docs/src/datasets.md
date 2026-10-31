@@ -26,6 +26,10 @@ A directory named `key=value` below the dataset's root, as pyarrow's
   column), as in pyarrow and DuckDB.
 - Partition columns follow the files' columns. A file column of the same name is
   replaced by the partition values, as pyarrow, Polars, and DuckDB do.
+- A vector of paths has no root, so every `key=value` directory of each path counts, as
+  DuckDB reads a list of files: the files of one partition keep its key column. The
+  paths must name the same keys; paths that do not are an `ArgumentError` naming two of
+  them.
 - A filter on a partition column skips data in files whose values rule it out. The
   constructor still reads every footer to unify the schema, including columns present
   only in excluded files. For a large object store, narrow the source prefix or file

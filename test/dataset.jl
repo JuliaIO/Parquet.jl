@@ -218,6 +218,20 @@ end
         paths = [joinpath(root, "year=2024", "x.parquet"), joinpath(root, "year=2025", "y.parquet")]
         t = Parquet.Table(paths)
         @test t.id == [1, 2] && t.year == [2024, 2025]
+        # Each path's own key=value directories count, so one partition keeps its key.
+        @test Tables.columntable(Parquet.Table(paths[2:2])) == (id=[2], year=[2025])
+        @test Tables.columnnames(Parquet.Dataset(paths[1:1])) == (:id, :year)
+        mismatched = [paths[1], joinpath(dir, "b", "z.parquet")]
+        err = try
+            Parquet.Table(mismatched)
+        catch e
+            e
+        end
+        @test err isa ArgumentError && occursin(repr(paths[1]), err.msg) &&
+            occursin(repr(mismatched[2]), err.msg) &&
+            occursin("has Hive partition keys year but", err.msg) &&
+            occursin("has no Hive partition keys", err.msg)
+        @test Parquet.Table(mismatched; partitioning=nothing).id == [1, 4]
         sources = [read(path) for path in paths]
         @test Tables.columnnames(Parquet.Table(sources)) == (:id,)
         @test Parquet.Table(sources).id == [1, 2]

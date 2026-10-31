@@ -33,8 +33,9 @@ are skipped in directories and patterns. The keywords are those of
   every value's text exactly, or else a string (`DataStrings.DataString`); it follows the
   files' columns unless the files have a column of that name, whose values it replaces
   (as pyarrow, Polars, and DuckDB do). `__HIVE_DEFAULT_PARTITION__` reads as `missing`,
-  and an empty value as the string `""`, as in pyarrow, Polars, and DuckDB.
-  `partitioning=nothing` reads the files' columns only.
+  and an empty value as the string `""`, as in pyarrow, Polars, and DuckDB. In a vector
+  of paths every `key=value` directory of each path counts, as in DuckDB, and the paths
+  must name the same keys. `partitioning=nothing` reads the files' columns only.
 - Columns match by name across files. A column some files lack is `missing` in their
   rows. A column whose files hold narrower integers, a narrower float, or a coarser
   timestamp unit reads as the wider type; other differences in element type are an
@@ -142,7 +143,7 @@ _hiddenname(name::AbstractString) = startswith(name, '.') || startswith(name, '_
 _isglob(path::AbstractString) = any(in(('*', '?', '[')), path)
 
 # The inputs a dataset source names, their paths (`nothing` for sources), and the
-# directory partition keys are read below.
+# directory partition keys are read below (`nothing`: every directory of each path).
 function _datasetinputs(input)
     if input isa AbstractString
         path = String(input)
@@ -152,9 +153,8 @@ function _datasetinputs(input)
         _isglob(path) && return _globfiles(path)
         throw(ArgumentError("$(repr(path)) is not a file, a directory, or a glob pattern"))
     elseif input isa AbstractVector && !(input isa AbstractVector{UInt8})
-        paths = Union{Nothing,String}[_sourcepath(item) for item in input]
-        found = String[path for path in paths if path !== nothing]
-        return collect(Any, input), paths, _commondirectory(found)
+        return collect(Any, input), Union{Nothing,String}[_sourcepath(item) for item in input],
+            nothing
     end
     throw(ArgumentError("a dataset source is a directory, a glob pattern, or a vector of " *
         "paths or sources, got $(typeof(input))"))
@@ -257,31 +257,19 @@ end
 
 _regexescape(char::Char) = char in raw"\.^$|?*+()[]{}/" ? string('\\', char) : string(char)
 
-function _commondirectory(paths::Vector{String})
-    isempty(paths) && return nothing
-    common = splitpath(dirname(abspath(first(paths))))
-    for path in paths
-        parts = splitpath(dirname(abspath(path)))
-        count = 0
-        while count < min(length(common), length(parts)) && common[count + 1] == parts[count + 1]
-            count += 1
-        end
-        resize!(common, count)
-    end
-    return isempty(common) ? nothing : joinpath(common...)
-end
-
 ## Hive partitions
 
 const _HIVE_DEFAULT = "__HIVE_DEFAULT_PARTITION__"
 
 # The partition keys of the files' `key=value` directories below `base`, in order of
 # first appearance, and each file's raw value per key (`nothing` for none or a default).
+# With `base === nothing` (a vector of paths), every directory of each path counts, as
+# DuckDB reads a list of files, and the paths must name the same keys.
 function _hivepartitions(paths::Vector{Union{Nothing,String}}, base)
     keys = String[]
     found = [Dict{String,Union{Nothing,String}}() for _ in paths]
     for (index, path) in enumerate(paths)
-        (path === nothing || base === nothing) && continue
+        path === nothing && continue
         for segment in _relativedirectories(path, base)
             equals = findfirst('=', segment)
             (equals === nothing || equals == 1) && continue
@@ -291,13 +279,34 @@ function _hivepartitions(paths::Vector{Union{Nothing,String}}, base)
             found[index][key] = value == _HIVE_DEFAULT ? nothing : value
         end
     end
+    base === nothing && _checkpathkeys(paths, found)
     return keys, [Union{Nothing,String}[get(entries, key, nothing) for key in keys]
         for entries in found]
 end
 
-# The directory names between `base` and the file `path` (a path or an object key).
-function _relativedirectories(path::String, base::String)
-    rest = if startswith(path, base) && (endswith(base, '/') ||
+# Throws unless every path (sources have none) names the same keys.
+function _checkpathkeys(paths::Vector{Union{Nothing,String}},
+        found::Vector{Dict{String,Union{Nothing,String}}})
+    reference = findfirst(!isnothing, paths)
+    reference === nothing && return
+    describe(index) = isempty(found[index]) ? "no Hive partition keys" :
+        "Hive partition keys " * join(sort!(collect(keys(found[index]))), ", ")
+    for (index, path) in enumerate(paths)
+        (path === nothing || issetequal(keys(found[index]), keys(found[reference]))) &&
+            continue
+        throw(ArgumentError("$(repr(paths[reference])) has $(describe(reference)) but " *
+            "$(repr(path)) has $(describe(index)); list paths with the same `key=value` " *
+            "directories, or pass partitioning=nothing"))
+    end
+    return
+end
+
+# The directory names between `base` and the file `path` (a path or an object key), or
+# all of them when `base === nothing`.
+function _relativedirectories(path::String, base::Union{Nothing,String})
+    rest = if base === nothing
+        path
+    elseif startswith(path, base) && (endswith(base, '/') ||
             get(path, nextind(path, lastindex(base)), '/') in ('/', '\\'))
         path[(ncodeunits(base) + 1):end]
     else
