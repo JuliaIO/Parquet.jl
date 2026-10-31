@@ -33,19 +33,6 @@ function Thrift.enumnames(::Core.Type{T})
     return ((Int32(0), :BOOLEAN), (Int32(1), :INT32), (Int32(2), :INT64), (Int32(3), :INT96), (Int32(4), :FLOAT), (Int32(5), :DOUBLE), (Int32(6), :BYTE_ARRAY), (Int32(7), :FIXED_LEN_BYTE_ARRAY))
 end
 
-function Thrift.typecode(::Core.Type{T})
-    return Thrift.I32
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{T})
-    return T(Thrift.readi32(r))
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::T)
-    Thrift.writei32!(w, x.value)
-    return
-end
-
 end
 
 module ConvertedType
@@ -104,19 +91,6 @@ function Thrift.enumnames(::Core.Type{T})
     return ((Int32(0), :UTF8), (Int32(1), :MAP), (Int32(2), :MAP_KEY_VALUE), (Int32(3), :LIST), (Int32(4), :ENUM), (Int32(5), :DECIMAL), (Int32(6), :DATE), (Int32(7), :TIME_MILLIS), (Int32(8), :TIME_MICROS), (Int32(9), :TIMESTAMP_MILLIS), (Int32(10), :TIMESTAMP_MICROS), (Int32(11), :UINT_8), (Int32(12), :UINT_16), (Int32(13), :UINT_32), (Int32(14), :UINT_64), (Int32(15), :INT_8), (Int32(16), :INT_16), (Int32(17), :INT_32), (Int32(18), :INT_64), (Int32(19), :JSON), (Int32(20), :BSON), (Int32(21), :INTERVAL))
 end
 
-function Thrift.typecode(::Core.Type{T})
-    return Thrift.I32
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{T})
-    return T(Thrift.readi32(r))
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::T)
-    Thrift.writei32!(w, x.value)
-    return
-end
-
 end
 
 module FieldRepetitionType
@@ -137,57 +111,14 @@ function Thrift.enumnames(::Core.Type{T})
     return ((Int32(0), :REQUIRED), (Int32(1), :OPTIONAL), (Int32(2), :REPEATED))
 end
 
-function Thrift.typecode(::Core.Type{T})
-    return Thrift.I32
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{T})
-    return T(Thrift.readi32(r))
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::T)
-    Thrift.writei32!(w, x.value)
-    return
-end
-
 end
 
 # Thrift struct SizeStatistics
-Base.@kwdef struct SizeStatistics
+Base.@kwdef struct SizeStatistics <: Thrift.ThriftStruct
     unencoded_byte_array_data_bytes::Union{Nothing, Int64} = nothing  # 1: optional i64 unencoded_byte_array_data_bytes
     repetition_level_histogram::Union{Nothing, Vector{Int64}} = nothing  # 2: optional list<i64> repetition_level_histogram
     definition_level_histogram::Union{Nothing, Vector{Int64}} = nothing  # 3: optional list<i64> definition_level_histogram
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::SizeStatistics, b::SizeStatistics)
-    return a.unencoded_byte_array_data_bytes == b.unencoded_byte_array_data_bytes && a.repetition_level_histogram == b.repetition_level_histogram && a.definition_level_histogram == b.definition_level_histogram && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::SizeStatistics, b::SizeStatistics)
-    return isequal(a.unencoded_byte_array_data_bytes, b.unencoded_byte_array_data_bytes) && isequal(a.repetition_level_histogram, b.repetition_level_histogram) && isequal(a.definition_level_histogram, b.definition_level_histogram) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::SizeStatistics, h::UInt)
-    h = hash(:SizeStatistics, h)
-    h = hash(x.unencoded_byte_array_data_bytes, h)
-    h = hash(x.repetition_level_histogram, h)
-    h = hash(x.definition_level_histogram, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{SizeStatistics})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{SizeStatistics})
-    return Thrift.decode(r, SizeStatistics)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::SizeStatistics)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{SizeStatistics})
@@ -255,7 +186,7 @@ function Thrift.encode!(w::Thrift.Writer, x::SizeStatistics)
 end
 
 # Thrift struct BoundingBox
-Base.@kwdef struct BoundingBox
+Base.@kwdef struct BoundingBox <: Thrift.ThriftStruct
     xmin::Float64  # 1: required double xmin
     xmax::Float64  # 2: required double xmax
     ymin::Float64  # 3: required double ymin
@@ -265,41 +196,6 @@ Base.@kwdef struct BoundingBox
     mmin::Union{Nothing, Float64} = nothing  # 7: optional double mmin
     mmax::Union{Nothing, Float64} = nothing  # 8: optional double mmax
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::BoundingBox, b::BoundingBox)
-    return a.xmin == b.xmin && a.xmax == b.xmax && a.ymin == b.ymin && a.ymax == b.ymax && a.zmin == b.zmin && a.zmax == b.zmax && a.mmin == b.mmin && a.mmax == b.mmax && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::BoundingBox, b::BoundingBox)
-    return isequal(a.xmin, b.xmin) && isequal(a.xmax, b.xmax) && isequal(a.ymin, b.ymin) && isequal(a.ymax, b.ymax) && isequal(a.zmin, b.zmin) && isequal(a.zmax, b.zmax) && isequal(a.mmin, b.mmin) && isequal(a.mmax, b.mmax) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::BoundingBox, h::UInt)
-    h = hash(:BoundingBox, h)
-    h = hash(x.xmin, h)
-    h = hash(x.xmax, h)
-    h = hash(x.ymin, h)
-    h = hash(x.ymax, h)
-    h = hash(x.zmin, h)
-    h = hash(x.zmax, h)
-    h = hash(x.mmin, h)
-    h = hash(x.mmax, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{BoundingBox})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{BoundingBox})
-    return Thrift.decode(r, BoundingBox)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::BoundingBox)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{BoundingBox})
@@ -394,39 +290,10 @@ function Thrift.encode!(w::Thrift.Writer, x::BoundingBox)
 end
 
 # Thrift struct GeospatialStatistics
-Base.@kwdef struct GeospatialStatistics
+Base.@kwdef struct GeospatialStatistics <: Thrift.ThriftStruct
     bbox::Union{Nothing, BoundingBox} = nothing  # 1: optional BoundingBox bbox
     geospatial_types::Union{Nothing, Vector{Int32}} = nothing  # 2: optional list<i32> geospatial_types
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::GeospatialStatistics, b::GeospatialStatistics)
-    return a.bbox == b.bbox && a.geospatial_types == b.geospatial_types && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::GeospatialStatistics, b::GeospatialStatistics)
-    return isequal(a.bbox, b.bbox) && isequal(a.geospatial_types, b.geospatial_types) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::GeospatialStatistics, h::UInt)
-    h = hash(:GeospatialStatistics, h)
-    h = hash(x.bbox, h)
-    h = hash(x.geospatial_types, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{GeospatialStatistics})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{GeospatialStatistics})
-    return Thrift.decode(r, GeospatialStatistics)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::GeospatialStatistics)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{GeospatialStatistics})
@@ -480,7 +347,7 @@ function Thrift.encode!(w::Thrift.Writer, x::GeospatialStatistics)
 end
 
 # Thrift struct Statistics
-Base.@kwdef struct Statistics
+Base.@kwdef struct Statistics <: Thrift.ThriftStruct
     max::Union{Nothing, Vector{UInt8}} = nothing  # 1: optional binary max
     min::Union{Nothing, Vector{UInt8}} = nothing  # 2: optional binary min
     null_count::Union{Nothing, Int64} = nothing  # 3: optional i64 null_count
@@ -491,42 +358,6 @@ Base.@kwdef struct Statistics
     is_min_value_exact::Union{Nothing, Bool} = nothing  # 8: optional bool is_min_value_exact
     nan_count::Union{Nothing, Int64} = nothing  # 9: optional i64 nan_count
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::Statistics, b::Statistics)
-    return a.max == b.max && a.min == b.min && a.null_count == b.null_count && a.distinct_count == b.distinct_count && a.max_value == b.max_value && a.min_value == b.min_value && a.is_max_value_exact == b.is_max_value_exact && a.is_min_value_exact == b.is_min_value_exact && a.nan_count == b.nan_count && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::Statistics, b::Statistics)
-    return isequal(a.max, b.max) && isequal(a.min, b.min) && isequal(a.null_count, b.null_count) && isequal(a.distinct_count, b.distinct_count) && isequal(a.max_value, b.max_value) && isequal(a.min_value, b.min_value) && isequal(a.is_max_value_exact, b.is_max_value_exact) && isequal(a.is_min_value_exact, b.is_min_value_exact) && isequal(a.nan_count, b.nan_count) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::Statistics, h::UInt)
-    h = hash(:Statistics, h)
-    h = hash(x.max, h)
-    h = hash(x.min, h)
-    h = hash(x.null_count, h)
-    h = hash(x.distinct_count, h)
-    h = hash(x.max_value, h)
-    h = hash(x.min_value, h)
-    h = hash(x.is_max_value_exact, h)
-    h = hash(x.is_min_value_exact, h)
-    h = hash(x.nan_count, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{Statistics})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{Statistics})
-    return Thrift.decode(r, Statistics)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::Statistics)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{Statistics})
@@ -636,35 +467,8 @@ function Thrift.encode!(w::Thrift.Writer, x::Statistics)
 end
 
 # Thrift struct StringType
-Base.@kwdef struct StringType
+Base.@kwdef struct StringType <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::StringType, b::StringType)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::StringType, b::StringType)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::StringType, h::UInt)
-    h = hash(:StringType, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{StringType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{StringType})
-    return Thrift.decode(r, StringType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::StringType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{StringType})
@@ -693,35 +497,8 @@ function Thrift.encode!(w::Thrift.Writer, x::StringType)
 end
 
 # Thrift struct UUIDType
-Base.@kwdef struct UUIDType
+Base.@kwdef struct UUIDType <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::UUIDType, b::UUIDType)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::UUIDType, b::UUIDType)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::UUIDType, h::UInt)
-    h = hash(:UUIDType, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{UUIDType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{UUIDType})
-    return Thrift.decode(r, UUIDType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::UUIDType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{UUIDType})
@@ -750,35 +527,8 @@ function Thrift.encode!(w::Thrift.Writer, x::UUIDType)
 end
 
 # Thrift struct MapType
-Base.@kwdef struct MapType
+Base.@kwdef struct MapType <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::MapType, b::MapType)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::MapType, b::MapType)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::MapType, h::UInt)
-    h = hash(:MapType, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{MapType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{MapType})
-    return Thrift.decode(r, MapType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::MapType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{MapType})
@@ -807,35 +557,8 @@ function Thrift.encode!(w::Thrift.Writer, x::MapType)
 end
 
 # Thrift struct ListType
-Base.@kwdef struct ListType
+Base.@kwdef struct ListType <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::ListType, b::ListType)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::ListType, b::ListType)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::ListType, h::UInt)
-    h = hash(:ListType, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{ListType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{ListType})
-    return Thrift.decode(r, ListType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::ListType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{ListType})
@@ -864,35 +587,8 @@ function Thrift.encode!(w::Thrift.Writer, x::ListType)
 end
 
 # Thrift struct EnumType
-Base.@kwdef struct EnumType
+Base.@kwdef struct EnumType <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::EnumType, b::EnumType)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::EnumType, b::EnumType)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::EnumType, h::UInt)
-    h = hash(:EnumType, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{EnumType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{EnumType})
-    return Thrift.decode(r, EnumType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::EnumType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{EnumType})
@@ -921,35 +617,8 @@ function Thrift.encode!(w::Thrift.Writer, x::EnumType)
 end
 
 # Thrift struct DateType
-Base.@kwdef struct DateType
+Base.@kwdef struct DateType <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::DateType, b::DateType)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::DateType, b::DateType)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::DateType, h::UInt)
-    h = hash(:DateType, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{DateType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{DateType})
-    return Thrift.decode(r, DateType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::DateType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{DateType})
@@ -978,35 +647,8 @@ function Thrift.encode!(w::Thrift.Writer, x::DateType)
 end
 
 # Thrift struct Float16Type
-Base.@kwdef struct Float16Type
+Base.@kwdef struct Float16Type <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::Float16Type, b::Float16Type)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::Float16Type, b::Float16Type)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::Float16Type, h::UInt)
-    h = hash(:Float16Type, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{Float16Type})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{Float16Type})
-    return Thrift.decode(r, Float16Type)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::Float16Type)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{Float16Type})
@@ -1035,35 +677,8 @@ function Thrift.encode!(w::Thrift.Writer, x::Float16Type)
 end
 
 # Thrift struct NullType
-Base.@kwdef struct NullType
+Base.@kwdef struct NullType <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::NullType, b::NullType)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::NullType, b::NullType)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::NullType, h::UInt)
-    h = hash(:NullType, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{NullType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{NullType})
-    return Thrift.decode(r, NullType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::NullType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{NullType})
@@ -1092,39 +707,10 @@ function Thrift.encode!(w::Thrift.Writer, x::NullType)
 end
 
 # Thrift struct DecimalType
-Base.@kwdef struct DecimalType
+Base.@kwdef struct DecimalType <: Thrift.ThriftStruct
     scale::Int32  # 1: required i32 scale
     precision::Int32  # 2: required i32 precision
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::DecimalType, b::DecimalType)
-    return a.scale == b.scale && a.precision == b.precision && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::DecimalType, b::DecimalType)
-    return isequal(a.scale, b.scale) && isequal(a.precision, b.precision) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::DecimalType, h::UInt)
-    h = hash(:DecimalType, h)
-    h = hash(x.scale, h)
-    h = hash(x.precision, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{DecimalType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{DecimalType})
-    return Thrift.decode(r, DecimalType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::DecimalType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{DecimalType})
@@ -1169,35 +755,8 @@ function Thrift.encode!(w::Thrift.Writer, x::DecimalType)
 end
 
 # Thrift struct MilliSeconds
-Base.@kwdef struct MilliSeconds
+Base.@kwdef struct MilliSeconds <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::MilliSeconds, b::MilliSeconds)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::MilliSeconds, b::MilliSeconds)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::MilliSeconds, h::UInt)
-    h = hash(:MilliSeconds, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{MilliSeconds})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{MilliSeconds})
-    return Thrift.decode(r, MilliSeconds)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::MilliSeconds)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{MilliSeconds})
@@ -1226,35 +785,8 @@ function Thrift.encode!(w::Thrift.Writer, x::MilliSeconds)
 end
 
 # Thrift struct MicroSeconds
-Base.@kwdef struct MicroSeconds
+Base.@kwdef struct MicroSeconds <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::MicroSeconds, b::MicroSeconds)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::MicroSeconds, b::MicroSeconds)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::MicroSeconds, h::UInt)
-    h = hash(:MicroSeconds, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{MicroSeconds})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{MicroSeconds})
-    return Thrift.decode(r, MicroSeconds)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::MicroSeconds)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{MicroSeconds})
@@ -1283,35 +815,8 @@ function Thrift.encode!(w::Thrift.Writer, x::MicroSeconds)
 end
 
 # Thrift struct NanoSeconds
-Base.@kwdef struct NanoSeconds
+Base.@kwdef struct NanoSeconds <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::NanoSeconds, b::NanoSeconds)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::NanoSeconds, b::NanoSeconds)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::NanoSeconds, h::UInt)
-    h = hash(:NanoSeconds, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{NanoSeconds})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{NanoSeconds})
-    return Thrift.decode(r, NanoSeconds)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::NanoSeconds)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{NanoSeconds})
@@ -1340,7 +845,7 @@ function Thrift.encode!(w::Thrift.Writer, x::NanoSeconds)
 end
 
 # Thrift union TimeUnit
-struct TimeUnit
+struct TimeUnit <: Thrift.ThriftStruct
     MILLIS::Union{Nothing, MilliSeconds}  # 1: MilliSeconds MILLIS
     MICROS::Union{Nothing, MicroSeconds}  # 2: MicroSeconds MICROS
     NANOS::Union{Nothing, NanoSeconds}  # 3: NanoSeconds NANOS
@@ -1353,36 +858,6 @@ end
 
 function TimeUnit(; MILLIS=nothing, MICROS=nothing, NANOS=nothing, unknown_fields=Thrift.RawField[])
     return TimeUnit(MILLIS, MICROS, NANOS, unknown_fields)
-end
-
-function Base.:(==)(a::TimeUnit, b::TimeUnit)
-    return a.MILLIS == b.MILLIS && a.MICROS == b.MICROS && a.NANOS == b.NANOS && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::TimeUnit, b::TimeUnit)
-    return isequal(a.MILLIS, b.MILLIS) && isequal(a.MICROS, b.MICROS) && isequal(a.NANOS, b.NANOS) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::TimeUnit, h::UInt)
-    h = hash(:TimeUnit, h)
-    h = hash(x.MILLIS, h)
-    h = hash(x.MICROS, h)
-    h = hash(x.NANOS, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{TimeUnit})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{TimeUnit})
-    return Thrift.decode(r, TimeUnit)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::TimeUnit)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{TimeUnit})
@@ -1442,39 +917,10 @@ function Thrift.encode!(w::Thrift.Writer, x::TimeUnit)
 end
 
 # Thrift struct TimestampType
-Base.@kwdef struct TimestampType
+Base.@kwdef struct TimestampType <: Thrift.ThriftStruct
     isAdjustedToUTC::Bool  # 1: required bool isAdjustedToUTC
     unit::TimeUnit  # 2: required TimeUnit unit
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::TimestampType, b::TimestampType)
-    return a.isAdjustedToUTC == b.isAdjustedToUTC && a.unit == b.unit && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::TimestampType, b::TimestampType)
-    return isequal(a.isAdjustedToUTC, b.isAdjustedToUTC) && isequal(a.unit, b.unit) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::TimestampType, h::UInt)
-    h = hash(:TimestampType, h)
-    h = hash(x.isAdjustedToUTC, h)
-    h = hash(x.unit, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{TimestampType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{TimestampType})
-    return Thrift.decode(r, TimestampType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::TimestampType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{TimestampType})
@@ -1518,39 +964,10 @@ function Thrift.encode!(w::Thrift.Writer, x::TimestampType)
 end
 
 # Thrift struct TimeType
-Base.@kwdef struct TimeType
+Base.@kwdef struct TimeType <: Thrift.ThriftStruct
     isAdjustedToUTC::Bool  # 1: required bool isAdjustedToUTC
     unit::TimeUnit  # 2: required TimeUnit unit
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::TimeType, b::TimeType)
-    return a.isAdjustedToUTC == b.isAdjustedToUTC && a.unit == b.unit && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::TimeType, b::TimeType)
-    return isequal(a.isAdjustedToUTC, b.isAdjustedToUTC) && isequal(a.unit, b.unit) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::TimeType, h::UInt)
-    h = hash(:TimeType, h)
-    h = hash(x.isAdjustedToUTC, h)
-    h = hash(x.unit, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{TimeType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{TimeType})
-    return Thrift.decode(r, TimeType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::TimeType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{TimeType})
@@ -1594,39 +1011,10 @@ function Thrift.encode!(w::Thrift.Writer, x::TimeType)
 end
 
 # Thrift struct IntType
-Base.@kwdef struct IntType
+Base.@kwdef struct IntType <: Thrift.ThriftStruct
     bitWidth::Int8  # 1: required i8 bitWidth
     isSigned::Bool  # 2: required bool isSigned
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::IntType, b::IntType)
-    return a.bitWidth == b.bitWidth && a.isSigned == b.isSigned && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::IntType, b::IntType)
-    return isequal(a.bitWidth, b.bitWidth) && isequal(a.isSigned, b.isSigned) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::IntType, h::UInt)
-    h = hash(:IntType, h)
-    h = hash(x.bitWidth, h)
-    h = hash(x.isSigned, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{IntType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{IntType})
-    return Thrift.decode(r, IntType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::IntType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{IntType})
@@ -1670,35 +1058,8 @@ function Thrift.encode!(w::Thrift.Writer, x::IntType)
 end
 
 # Thrift struct JsonType
-Base.@kwdef struct JsonType
+Base.@kwdef struct JsonType <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::JsonType, b::JsonType)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::JsonType, b::JsonType)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::JsonType, h::UInt)
-    h = hash(:JsonType, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{JsonType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{JsonType})
-    return Thrift.decode(r, JsonType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::JsonType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{JsonType})
@@ -1727,35 +1088,8 @@ function Thrift.encode!(w::Thrift.Writer, x::JsonType)
 end
 
 # Thrift struct BsonType
-Base.@kwdef struct BsonType
+Base.@kwdef struct BsonType <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::BsonType, b::BsonType)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::BsonType, b::BsonType)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::BsonType, h::UInt)
-    h = hash(:BsonType, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{BsonType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{BsonType})
-    return Thrift.decode(r, BsonType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::BsonType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{BsonType})
@@ -1784,37 +1118,9 @@ function Thrift.encode!(w::Thrift.Writer, x::BsonType)
 end
 
 # Thrift struct VariantType
-Base.@kwdef struct VariantType
+Base.@kwdef struct VariantType <: Thrift.ThriftStruct
     specification_version::Union{Nothing, Int8} = nothing  # 1: optional i8 specification_version
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::VariantType, b::VariantType)
-    return a.specification_version == b.specification_version && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::VariantType, b::VariantType)
-    return isequal(a.specification_version, b.specification_version) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::VariantType, h::UInt)
-    h = hash(:VariantType, h)
-    h = hash(x.specification_version, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{VariantType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{VariantType})
-    return Thrift.decode(r, VariantType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::VariantType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{VariantType})
@@ -1875,53 +1181,12 @@ function Thrift.enumnames(::Core.Type{T})
     return ((Int32(0), :SPHERICAL), (Int32(1), :VINCENTY), (Int32(2), :THOMAS), (Int32(3), :ANDOYER), (Int32(4), :KARNEY))
 end
 
-function Thrift.typecode(::Core.Type{T})
-    return Thrift.I32
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{T})
-    return T(Thrift.readi32(r))
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::T)
-    Thrift.writei32!(w, x.value)
-    return
-end
-
 end
 
 # Thrift struct GeometryType
-Base.@kwdef struct GeometryType
+Base.@kwdef struct GeometryType <: Thrift.ThriftStruct
     crs::Union{Nothing, String} = nothing  # 1: optional string crs
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::GeometryType, b::GeometryType)
-    return a.crs == b.crs && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::GeometryType, b::GeometryType)
-    return isequal(a.crs, b.crs) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::GeometryType, h::UInt)
-    h = hash(:GeometryType, h)
-    h = hash(x.crs, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{GeometryType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{GeometryType})
-    return Thrift.decode(r, GeometryType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::GeometryType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{GeometryType})
@@ -1961,39 +1226,10 @@ function Thrift.encode!(w::Thrift.Writer, x::GeometryType)
 end
 
 # Thrift struct GeographyType
-Base.@kwdef struct GeographyType
+Base.@kwdef struct GeographyType <: Thrift.ThriftStruct
     crs::Union{Nothing, String} = nothing  # 1: optional string crs
     algorithm::Union{Nothing, EdgeInterpolationAlgorithm.T} = nothing  # 2: optional EdgeInterpolationAlgorithm algorithm
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::GeographyType, b::GeographyType)
-    return a.crs == b.crs && a.algorithm == b.algorithm && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::GeographyType, b::GeographyType)
-    return isequal(a.crs, b.crs) && isequal(a.algorithm, b.algorithm) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::GeographyType, h::UInt)
-    h = hash(:GeographyType, h)
-    h = hash(x.crs, h)
-    h = hash(x.algorithm, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{GeographyType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{GeographyType})
-    return Thrift.decode(r, GeographyType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::GeographyType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{GeographyType})
@@ -2042,7 +1278,7 @@ function Thrift.encode!(w::Thrift.Writer, x::GeographyType)
 end
 
 # Thrift union LogicalType
-struct LogicalType
+struct LogicalType <: Thrift.ThriftStruct
     STRING::Union{Nothing, StringType}  # 1: StringType STRING
     MAP::Union{Nothing, MapType}  # 2: MapType MAP
     LIST::Union{Nothing, ListType}  # 3: ListType LIST
@@ -2069,50 +1305,6 @@ end
 
 function LogicalType(; STRING=nothing, MAP=nothing, LIST=nothing, ENUM=nothing, DECIMAL=nothing, DATE=nothing, TIME=nothing, TIMESTAMP=nothing, INTEGER=nothing, UNKNOWN=nothing, JSON=nothing, BSON=nothing, UUID=nothing, FLOAT16=nothing, VARIANT=nothing, GEOMETRY=nothing, GEOGRAPHY=nothing, unknown_fields=Thrift.RawField[])
     return LogicalType(STRING, MAP, LIST, ENUM, DECIMAL, DATE, TIME, TIMESTAMP, INTEGER, UNKNOWN, JSON, BSON, UUID, FLOAT16, VARIANT, GEOMETRY, GEOGRAPHY, unknown_fields)
-end
-
-function Base.:(==)(a::LogicalType, b::LogicalType)
-    return a.STRING == b.STRING && a.MAP == b.MAP && a.LIST == b.LIST && a.ENUM == b.ENUM && a.DECIMAL == b.DECIMAL && a.DATE == b.DATE && a.TIME == b.TIME && a.TIMESTAMP == b.TIMESTAMP && a.INTEGER == b.INTEGER && a.UNKNOWN == b.UNKNOWN && a.JSON == b.JSON && a.BSON == b.BSON && a.UUID == b.UUID && a.FLOAT16 == b.FLOAT16 && a.VARIANT == b.VARIANT && a.GEOMETRY == b.GEOMETRY && a.GEOGRAPHY == b.GEOGRAPHY && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::LogicalType, b::LogicalType)
-    return isequal(a.STRING, b.STRING) && isequal(a.MAP, b.MAP) && isequal(a.LIST, b.LIST) && isequal(a.ENUM, b.ENUM) && isequal(a.DECIMAL, b.DECIMAL) && isequal(a.DATE, b.DATE) && isequal(a.TIME, b.TIME) && isequal(a.TIMESTAMP, b.TIMESTAMP) && isequal(a.INTEGER, b.INTEGER) && isequal(a.UNKNOWN, b.UNKNOWN) && isequal(a.JSON, b.JSON) && isequal(a.BSON, b.BSON) && isequal(a.UUID, b.UUID) && isequal(a.FLOAT16, b.FLOAT16) && isequal(a.VARIANT, b.VARIANT) && isequal(a.GEOMETRY, b.GEOMETRY) && isequal(a.GEOGRAPHY, b.GEOGRAPHY) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::LogicalType, h::UInt)
-    h = hash(:LogicalType, h)
-    h = hash(x.STRING, h)
-    h = hash(x.MAP, h)
-    h = hash(x.LIST, h)
-    h = hash(x.ENUM, h)
-    h = hash(x.DECIMAL, h)
-    h = hash(x.DATE, h)
-    h = hash(x.TIME, h)
-    h = hash(x.TIMESTAMP, h)
-    h = hash(x.INTEGER, h)
-    h = hash(x.UNKNOWN, h)
-    h = hash(x.JSON, h)
-    h = hash(x.BSON, h)
-    h = hash(x.UUID, h)
-    h = hash(x.FLOAT16, h)
-    h = hash(x.VARIANT, h)
-    h = hash(x.GEOMETRY, h)
-    h = hash(x.GEOGRAPHY, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{LogicalType})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{LogicalType})
-    return Thrift.decode(r, LogicalType)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::LogicalType)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{LogicalType})
@@ -2298,7 +1490,7 @@ function Thrift.encode!(w::Thrift.Writer, x::LogicalType)
 end
 
 # Thrift struct SchemaElement
-Base.@kwdef struct SchemaElement
+Base.@kwdef struct SchemaElement <: Thrift.ThriftStruct
     type_::Union{Nothing, Type.T} = nothing  # 1: optional Type type
     type_length::Union{Nothing, Int32} = nothing  # 2: optional i32 type_length
     repetition_type::Union{Nothing, FieldRepetitionType.T} = nothing  # 3: optional FieldRepetitionType repetition_type
@@ -2310,43 +1502,6 @@ Base.@kwdef struct SchemaElement
     field_id::Union{Nothing, Int32} = nothing  # 9: optional i32 field_id
     logicalType::Union{Nothing, LogicalType} = nothing  # 10: optional LogicalType logicalType
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::SchemaElement, b::SchemaElement)
-    return a.type_ == b.type_ && a.type_length == b.type_length && a.repetition_type == b.repetition_type && a.name == b.name && a.num_children == b.num_children && a.converted_type == b.converted_type && a.scale == b.scale && a.precision == b.precision && a.field_id == b.field_id && a.logicalType == b.logicalType && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::SchemaElement, b::SchemaElement)
-    return isequal(a.type_, b.type_) && isequal(a.type_length, b.type_length) && isequal(a.repetition_type, b.repetition_type) && isequal(a.name, b.name) && isequal(a.num_children, b.num_children) && isequal(a.converted_type, b.converted_type) && isequal(a.scale, b.scale) && isequal(a.precision, b.precision) && isequal(a.field_id, b.field_id) && isequal(a.logicalType, b.logicalType) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::SchemaElement, h::UInt)
-    h = hash(:SchemaElement, h)
-    h = hash(x.type_, h)
-    h = hash(x.type_length, h)
-    h = hash(x.repetition_type, h)
-    h = hash(x.name, h)
-    h = hash(x.num_children, h)
-    h = hash(x.converted_type, h)
-    h = hash(x.scale, h)
-    h = hash(x.precision, h)
-    h = hash(x.field_id, h)
-    h = hash(x.logicalType, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{SchemaElement})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{SchemaElement})
-    return Thrift.decode(r, SchemaElement)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::SchemaElement)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{SchemaElement})
@@ -2494,19 +1649,6 @@ function Thrift.enumnames(::Core.Type{T})
     return ((Int32(0), :PLAIN), (Int32(2), :PLAIN_DICTIONARY), (Int32(3), :RLE), (Int32(4), :BIT_PACKED), (Int32(5), :DELTA_BINARY_PACKED), (Int32(6), :DELTA_LENGTH_BYTE_ARRAY), (Int32(7), :DELTA_BYTE_ARRAY), (Int32(8), :RLE_DICTIONARY), (Int32(9), :BYTE_STREAM_SPLIT))
 end
 
-function Thrift.typecode(::Core.Type{T})
-    return Thrift.I32
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{T})
-    return T(Thrift.readi32(r))
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::T)
-    Thrift.writei32!(w, x.value)
-    return
-end
-
 end
 
 module CompressionCodec
@@ -2537,19 +1679,6 @@ function Thrift.enumnames(::Core.Type{T})
     return ((Int32(0), :UNCOMPRESSED), (Int32(1), :SNAPPY), (Int32(2), :GZIP), (Int32(3), :LZO), (Int32(4), :BROTLI), (Int32(5), :LZ4), (Int32(6), :ZSTD), (Int32(7), :LZ4_RAW))
 end
 
-function Thrift.typecode(::Core.Type{T})
-    return Thrift.I32
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{T})
-    return T(Thrift.readi32(r))
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::T)
-    Thrift.writei32!(w, x.value)
-    return
-end
-
 end
 
 module PageType
@@ -2572,19 +1701,6 @@ function Thrift.enumnames(::Core.Type{T})
     return ((Int32(0), :DATA_PAGE), (Int32(1), :INDEX_PAGE), (Int32(2), :DICTIONARY_PAGE), (Int32(3), :DATA_PAGE_V2))
 end
 
-function Thrift.typecode(::Core.Type{T})
-    return Thrift.I32
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{T})
-    return T(Thrift.readi32(r))
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::T)
-    Thrift.writei32!(w, x.value)
-    return
-end
-
 end
 
 module BoundaryOrder
@@ -2605,61 +1721,16 @@ function Thrift.enumnames(::Core.Type{T})
     return ((Int32(0), :UNORDERED), (Int32(1), :ASCENDING), (Int32(2), :DESCENDING))
 end
 
-function Thrift.typecode(::Core.Type{T})
-    return Thrift.I32
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{T})
-    return T(Thrift.readi32(r))
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::T)
-    Thrift.writei32!(w, x.value)
-    return
-end
-
 end
 
 # Thrift struct DataPageHeader
-Base.@kwdef struct DataPageHeader
+Base.@kwdef struct DataPageHeader <: Thrift.ThriftStruct
     num_values::Int32  # 1: required i32 num_values
     encoding::Encoding.T  # 2: required Encoding encoding
     definition_level_encoding::Encoding.T  # 3: required Encoding definition_level_encoding
     repetition_level_encoding::Encoding.T  # 4: required Encoding repetition_level_encoding
     statistics::Union{Nothing, Statistics} = nothing  # 5: optional Statistics statistics
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::DataPageHeader, b::DataPageHeader)
-    return a.num_values == b.num_values && a.encoding == b.encoding && a.definition_level_encoding == b.definition_level_encoding && a.repetition_level_encoding == b.repetition_level_encoding && a.statistics == b.statistics && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::DataPageHeader, b::DataPageHeader)
-    return isequal(a.num_values, b.num_values) && isequal(a.encoding, b.encoding) && isequal(a.definition_level_encoding, b.definition_level_encoding) && isequal(a.repetition_level_encoding, b.repetition_level_encoding) && isequal(a.statistics, b.statistics) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::DataPageHeader, h::UInt)
-    h = hash(:DataPageHeader, h)
-    h = hash(x.num_values, h)
-    h = hash(x.encoding, h)
-    h = hash(x.definition_level_encoding, h)
-    h = hash(x.repetition_level_encoding, h)
-    h = hash(x.statistics, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{DataPageHeader})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{DataPageHeader})
-    return Thrift.decode(r, DataPageHeader)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::DataPageHeader)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{DataPageHeader})
@@ -2727,35 +1798,8 @@ function Thrift.encode!(w::Thrift.Writer, x::DataPageHeader)
 end
 
 # Thrift struct IndexPageHeader
-Base.@kwdef struct IndexPageHeader
+Base.@kwdef struct IndexPageHeader <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::IndexPageHeader, b::IndexPageHeader)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::IndexPageHeader, b::IndexPageHeader)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::IndexPageHeader, h::UInt)
-    h = hash(:IndexPageHeader, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{IndexPageHeader})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{IndexPageHeader})
-    return Thrift.decode(r, IndexPageHeader)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::IndexPageHeader)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{IndexPageHeader})
@@ -2784,41 +1828,11 @@ function Thrift.encode!(w::Thrift.Writer, x::IndexPageHeader)
 end
 
 # Thrift struct DictionaryPageHeader
-Base.@kwdef struct DictionaryPageHeader
+Base.@kwdef struct DictionaryPageHeader <: Thrift.ThriftStruct
     num_values::Int32  # 1: required i32 num_values
     encoding::Encoding.T  # 2: required Encoding encoding
     is_sorted::Union{Nothing, Bool} = nothing  # 3: optional bool is_sorted
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::DictionaryPageHeader, b::DictionaryPageHeader)
-    return a.num_values == b.num_values && a.encoding == b.encoding && a.is_sorted == b.is_sorted && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::DictionaryPageHeader, b::DictionaryPageHeader)
-    return isequal(a.num_values, b.num_values) && isequal(a.encoding, b.encoding) && isequal(a.is_sorted, b.is_sorted) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::DictionaryPageHeader, h::UInt)
-    h = hash(:DictionaryPageHeader, h)
-    h = hash(x.num_values, h)
-    h = hash(x.encoding, h)
-    h = hash(x.is_sorted, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{DictionaryPageHeader})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{DictionaryPageHeader})
-    return Thrift.decode(r, DictionaryPageHeader)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::DictionaryPageHeader)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{DictionaryPageHeader})
@@ -2871,7 +1885,7 @@ function Thrift.encode!(w::Thrift.Writer, x::DictionaryPageHeader)
 end
 
 # Thrift struct DataPageHeaderV2
-Base.@kwdef struct DataPageHeaderV2
+Base.@kwdef struct DataPageHeaderV2 <: Thrift.ThriftStruct
     num_values::Int32  # 1: required i32 num_values
     num_nulls::Int32  # 2: required i32 num_nulls
     num_rows::Int32  # 3: required i32 num_rows
@@ -2881,41 +1895,6 @@ Base.@kwdef struct DataPageHeaderV2
     is_compressed::Union{Nothing, Bool} = nothing  # 7: optional bool is_compressed = true
     statistics::Union{Nothing, Statistics} = nothing  # 8: optional Statistics statistics
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::DataPageHeaderV2, b::DataPageHeaderV2)
-    return a.num_values == b.num_values && a.num_nulls == b.num_nulls && a.num_rows == b.num_rows && a.encoding == b.encoding && a.definition_levels_byte_length == b.definition_levels_byte_length && a.repetition_levels_byte_length == b.repetition_levels_byte_length && a.is_compressed == b.is_compressed && a.statistics == b.statistics && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::DataPageHeaderV2, b::DataPageHeaderV2)
-    return isequal(a.num_values, b.num_values) && isequal(a.num_nulls, b.num_nulls) && isequal(a.num_rows, b.num_rows) && isequal(a.encoding, b.encoding) && isequal(a.definition_levels_byte_length, b.definition_levels_byte_length) && isequal(a.repetition_levels_byte_length, b.repetition_levels_byte_length) && isequal(a.is_compressed, b.is_compressed) && isequal(a.statistics, b.statistics) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::DataPageHeaderV2, h::UInt)
-    h = hash(:DataPageHeaderV2, h)
-    h = hash(x.num_values, h)
-    h = hash(x.num_nulls, h)
-    h = hash(x.num_rows, h)
-    h = hash(x.encoding, h)
-    h = hash(x.definition_levels_byte_length, h)
-    h = hash(x.repetition_levels_byte_length, h)
-    h = hash(x.is_compressed, h)
-    h = hash(x.statistics, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{DataPageHeaderV2})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{DataPageHeaderV2})
-    return Thrift.decode(r, DataPageHeaderV2)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::DataPageHeaderV2)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{DataPageHeaderV2})
@@ -3005,35 +1984,8 @@ function Thrift.encode!(w::Thrift.Writer, x::DataPageHeaderV2)
 end
 
 # Thrift struct SplitBlockAlgorithm
-Base.@kwdef struct SplitBlockAlgorithm
+Base.@kwdef struct SplitBlockAlgorithm <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::SplitBlockAlgorithm, b::SplitBlockAlgorithm)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::SplitBlockAlgorithm, b::SplitBlockAlgorithm)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::SplitBlockAlgorithm, h::UInt)
-    h = hash(:SplitBlockAlgorithm, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{SplitBlockAlgorithm})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{SplitBlockAlgorithm})
-    return Thrift.decode(r, SplitBlockAlgorithm)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::SplitBlockAlgorithm)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{SplitBlockAlgorithm})
@@ -3062,7 +2014,7 @@ function Thrift.encode!(w::Thrift.Writer, x::SplitBlockAlgorithm)
 end
 
 # Thrift union BloomFilterAlgorithm
-struct BloomFilterAlgorithm
+struct BloomFilterAlgorithm <: Thrift.ThriftStruct
     BLOCK::Union{Nothing, SplitBlockAlgorithm}  # 1: SplitBlockAlgorithm BLOCK
     unknown_fields::Vector{Thrift.RawField}
     function BloomFilterAlgorithm(BLOCK, unknown_fields)
@@ -3073,34 +2025,6 @@ end
 
 function BloomFilterAlgorithm(; BLOCK=nothing, unknown_fields=Thrift.RawField[])
     return BloomFilterAlgorithm(BLOCK, unknown_fields)
-end
-
-function Base.:(==)(a::BloomFilterAlgorithm, b::BloomFilterAlgorithm)
-    return a.BLOCK == b.BLOCK && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::BloomFilterAlgorithm, b::BloomFilterAlgorithm)
-    return isequal(a.BLOCK, b.BLOCK) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::BloomFilterAlgorithm, h::UInt)
-    h = hash(:BloomFilterAlgorithm, h)
-    h = hash(x.BLOCK, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{BloomFilterAlgorithm})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{BloomFilterAlgorithm})
-    return Thrift.decode(r, BloomFilterAlgorithm)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::BloomFilterAlgorithm)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{BloomFilterAlgorithm})
@@ -3142,35 +2066,8 @@ function Thrift.encode!(w::Thrift.Writer, x::BloomFilterAlgorithm)
 end
 
 # Thrift struct XxHash
-Base.@kwdef struct XxHash
+Base.@kwdef struct XxHash <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::XxHash, b::XxHash)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::XxHash, b::XxHash)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::XxHash, h::UInt)
-    h = hash(:XxHash, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{XxHash})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{XxHash})
-    return Thrift.decode(r, XxHash)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::XxHash)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{XxHash})
@@ -3199,7 +2096,7 @@ function Thrift.encode!(w::Thrift.Writer, x::XxHash)
 end
 
 # Thrift union BloomFilterHash
-struct BloomFilterHash
+struct BloomFilterHash <: Thrift.ThriftStruct
     XXHASH::Union{Nothing, XxHash}  # 1: XxHash XXHASH
     unknown_fields::Vector{Thrift.RawField}
     function BloomFilterHash(XXHASH, unknown_fields)
@@ -3210,34 +2107,6 @@ end
 
 function BloomFilterHash(; XXHASH=nothing, unknown_fields=Thrift.RawField[])
     return BloomFilterHash(XXHASH, unknown_fields)
-end
-
-function Base.:(==)(a::BloomFilterHash, b::BloomFilterHash)
-    return a.XXHASH == b.XXHASH && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::BloomFilterHash, b::BloomFilterHash)
-    return isequal(a.XXHASH, b.XXHASH) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::BloomFilterHash, h::UInt)
-    h = hash(:BloomFilterHash, h)
-    h = hash(x.XXHASH, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{BloomFilterHash})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{BloomFilterHash})
-    return Thrift.decode(r, BloomFilterHash)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::BloomFilterHash)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{BloomFilterHash})
@@ -3279,35 +2148,8 @@ function Thrift.encode!(w::Thrift.Writer, x::BloomFilterHash)
 end
 
 # Thrift struct Uncompressed
-Base.@kwdef struct Uncompressed
+Base.@kwdef struct Uncompressed <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::Uncompressed, b::Uncompressed)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::Uncompressed, b::Uncompressed)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::Uncompressed, h::UInt)
-    h = hash(:Uncompressed, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{Uncompressed})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{Uncompressed})
-    return Thrift.decode(r, Uncompressed)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::Uncompressed)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{Uncompressed})
@@ -3336,7 +2178,7 @@ function Thrift.encode!(w::Thrift.Writer, x::Uncompressed)
 end
 
 # Thrift union BloomFilterCompression
-struct BloomFilterCompression
+struct BloomFilterCompression <: Thrift.ThriftStruct
     UNCOMPRESSED::Union{Nothing, Uncompressed}  # 1: Uncompressed UNCOMPRESSED
     unknown_fields::Vector{Thrift.RawField}
     function BloomFilterCompression(UNCOMPRESSED, unknown_fields)
@@ -3347,34 +2189,6 @@ end
 
 function BloomFilterCompression(; UNCOMPRESSED=nothing, unknown_fields=Thrift.RawField[])
     return BloomFilterCompression(UNCOMPRESSED, unknown_fields)
-end
-
-function Base.:(==)(a::BloomFilterCompression, b::BloomFilterCompression)
-    return a.UNCOMPRESSED == b.UNCOMPRESSED && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::BloomFilterCompression, b::BloomFilterCompression)
-    return isequal(a.UNCOMPRESSED, b.UNCOMPRESSED) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::BloomFilterCompression, h::UInt)
-    h = hash(:BloomFilterCompression, h)
-    h = hash(x.UNCOMPRESSED, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{BloomFilterCompression})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{BloomFilterCompression})
-    return Thrift.decode(r, BloomFilterCompression)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::BloomFilterCompression)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{BloomFilterCompression})
@@ -3416,43 +2230,12 @@ function Thrift.encode!(w::Thrift.Writer, x::BloomFilterCompression)
 end
 
 # Thrift struct BloomFilterHeader
-Base.@kwdef struct BloomFilterHeader
+Base.@kwdef struct BloomFilterHeader <: Thrift.ThriftStruct
     numBytes::Int32  # 1: required i32 numBytes
     algorithm::BloomFilterAlgorithm  # 2: required BloomFilterAlgorithm algorithm
     hash::BloomFilterHash  # 3: required BloomFilterHash hash
     compression::BloomFilterCompression  # 4: required BloomFilterCompression compression
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::BloomFilterHeader, b::BloomFilterHeader)
-    return a.numBytes == b.numBytes && a.algorithm == b.algorithm && a.hash == b.hash && a.compression == b.compression && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::BloomFilterHeader, b::BloomFilterHeader)
-    return isequal(a.numBytes, b.numBytes) && isequal(a.algorithm, b.algorithm) && isequal(a.hash, b.hash) && isequal(a.compression, b.compression) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::BloomFilterHeader, h::UInt)
-    h = hash(:BloomFilterHeader, h)
-    h = hash(x.numBytes, h)
-    h = hash(x.algorithm, h)
-    h = hash(x.hash, h)
-    h = hash(x.compression, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{BloomFilterHeader})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{BloomFilterHeader})
-    return Thrift.decode(r, BloomFilterHeader)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::BloomFilterHeader)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{BloomFilterHeader})
@@ -3511,7 +2294,7 @@ function Thrift.encode!(w::Thrift.Writer, x::BloomFilterHeader)
 end
 
 # Thrift struct PageHeader
-Base.@kwdef struct PageHeader
+Base.@kwdef struct PageHeader <: Thrift.ThriftStruct
     type_::PageType.T  # 1: required PageType type
     uncompressed_page_size::Int32  # 2: required i32 uncompressed_page_size
     compressed_page_size::Int32  # 3: required i32 compressed_page_size
@@ -3521,41 +2304,6 @@ Base.@kwdef struct PageHeader
     dictionary_page_header::Union{Nothing, DictionaryPageHeader} = nothing  # 7: optional DictionaryPageHeader dictionary_page_header
     data_page_header_v2::Union{Nothing, DataPageHeaderV2} = nothing  # 8: optional DataPageHeaderV2 data_page_header_v2
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::PageHeader, b::PageHeader)
-    return a.type_ == b.type_ && a.uncompressed_page_size == b.uncompressed_page_size && a.compressed_page_size == b.compressed_page_size && a.crc == b.crc && a.data_page_header == b.data_page_header && a.index_page_header == b.index_page_header && a.dictionary_page_header == b.dictionary_page_header && a.data_page_header_v2 == b.data_page_header_v2 && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::PageHeader, b::PageHeader)
-    return isequal(a.type_, b.type_) && isequal(a.uncompressed_page_size, b.uncompressed_page_size) && isequal(a.compressed_page_size, b.compressed_page_size) && isequal(a.crc, b.crc) && isequal(a.data_page_header, b.data_page_header) && isequal(a.index_page_header, b.index_page_header) && isequal(a.dictionary_page_header, b.dictionary_page_header) && isequal(a.data_page_header_v2, b.data_page_header_v2) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::PageHeader, h::UInt)
-    h = hash(:PageHeader, h)
-    h = hash(x.type_, h)
-    h = hash(x.uncompressed_page_size, h)
-    h = hash(x.compressed_page_size, h)
-    h = hash(x.crc, h)
-    h = hash(x.data_page_header, h)
-    h = hash(x.index_page_header, h)
-    h = hash(x.dictionary_page_header, h)
-    h = hash(x.data_page_header_v2, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{PageHeader})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{PageHeader})
-    return Thrift.decode(r, PageHeader)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::PageHeader)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{PageHeader})
@@ -3652,39 +2400,10 @@ function Thrift.encode!(w::Thrift.Writer, x::PageHeader)
 end
 
 # Thrift struct KeyValue
-Base.@kwdef struct KeyValue
+Base.@kwdef struct KeyValue <: Thrift.ThriftStruct
     key::String  # 1: required string key
     value::Union{Nothing, String} = nothing  # 2: optional string value
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::KeyValue, b::KeyValue)
-    return a.key == b.key && a.value == b.value && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::KeyValue, b::KeyValue)
-    return isequal(a.key, b.key) && isequal(a.value, b.value) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::KeyValue, h::UInt)
-    h = hash(:KeyValue, h)
-    h = hash(x.key, h)
-    h = hash(x.value, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{KeyValue})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{KeyValue})
-    return Thrift.decode(r, KeyValue)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::KeyValue)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{KeyValue})
@@ -3731,41 +2450,11 @@ function Thrift.encode!(w::Thrift.Writer, x::KeyValue)
 end
 
 # Thrift struct SortingColumn
-Base.@kwdef struct SortingColumn
+Base.@kwdef struct SortingColumn <: Thrift.ThriftStruct
     column_idx::Int32  # 1: required i32 column_idx
     descending::Bool  # 2: required bool descending
     nulls_first::Bool  # 3: required bool nulls_first
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::SortingColumn, b::SortingColumn)
-    return a.column_idx == b.column_idx && a.descending == b.descending && a.nulls_first == b.nulls_first && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::SortingColumn, b::SortingColumn)
-    return isequal(a.column_idx, b.column_idx) && isequal(a.descending, b.descending) && isequal(a.nulls_first, b.nulls_first) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::SortingColumn, h::UInt)
-    h = hash(:SortingColumn, h)
-    h = hash(x.column_idx, h)
-    h = hash(x.descending, h)
-    h = hash(x.nulls_first, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{SortingColumn})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{SortingColumn})
-    return Thrift.decode(r, SortingColumn)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::SortingColumn)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{SortingColumn})
@@ -3815,41 +2504,11 @@ function Thrift.encode!(w::Thrift.Writer, x::SortingColumn)
 end
 
 # Thrift struct PageEncodingStats
-Base.@kwdef struct PageEncodingStats
+Base.@kwdef struct PageEncodingStats <: Thrift.ThriftStruct
     page_type::PageType.T  # 1: required PageType page_type
     encoding::Encoding.T  # 2: required Encoding encoding
     count::Int32  # 3: required i32 count
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::PageEncodingStats, b::PageEncodingStats)
-    return a.page_type == b.page_type && a.encoding == b.encoding && a.count == b.count && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::PageEncodingStats, b::PageEncodingStats)
-    return isequal(a.page_type, b.page_type) && isequal(a.encoding, b.encoding) && isequal(a.count, b.count) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::PageEncodingStats, h::UInt)
-    h = hash(:PageEncodingStats, h)
-    h = hash(x.page_type, h)
-    h = hash(x.encoding, h)
-    h = hash(x.count, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{PageEncodingStats})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{PageEncodingStats})
-    return Thrift.decode(r, PageEncodingStats)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::PageEncodingStats)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{PageEncodingStats})
@@ -3901,7 +2560,7 @@ function Thrift.encode!(w::Thrift.Writer, x::PageEncodingStats)
 end
 
 # Thrift struct ColumnMetaData
-Base.@kwdef struct ColumnMetaData
+Base.@kwdef struct ColumnMetaData <: Thrift.ThriftStruct
     type_::Type.T  # 1: required Type type
     encodings::Vector{Encoding.T}  # 2: required list<Encoding> encodings
     path_in_schema::Vector{String}  # 3: required list<string> path_in_schema
@@ -3920,50 +2579,6 @@ Base.@kwdef struct ColumnMetaData
     size_statistics::Union{Nothing, SizeStatistics} = nothing  # 16: optional SizeStatistics size_statistics
     geospatial_statistics::Union{Nothing, GeospatialStatistics} = nothing  # 17: optional GeospatialStatistics geospatial_statistics
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::ColumnMetaData, b::ColumnMetaData)
-    return a.type_ == b.type_ && a.encodings == b.encodings && a.path_in_schema == b.path_in_schema && a.codec == b.codec && a.num_values == b.num_values && a.total_uncompressed_size == b.total_uncompressed_size && a.total_compressed_size == b.total_compressed_size && a.key_value_metadata == b.key_value_metadata && a.data_page_offset == b.data_page_offset && a.index_page_offset == b.index_page_offset && a.dictionary_page_offset == b.dictionary_page_offset && a.statistics == b.statistics && a.encoding_stats == b.encoding_stats && a.bloom_filter_offset == b.bloom_filter_offset && a.bloom_filter_length == b.bloom_filter_length && a.size_statistics == b.size_statistics && a.geospatial_statistics == b.geospatial_statistics && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::ColumnMetaData, b::ColumnMetaData)
-    return isequal(a.type_, b.type_) && isequal(a.encodings, b.encodings) && isequal(a.path_in_schema, b.path_in_schema) && isequal(a.codec, b.codec) && isequal(a.num_values, b.num_values) && isequal(a.total_uncompressed_size, b.total_uncompressed_size) && isequal(a.total_compressed_size, b.total_compressed_size) && isequal(a.key_value_metadata, b.key_value_metadata) && isequal(a.data_page_offset, b.data_page_offset) && isequal(a.index_page_offset, b.index_page_offset) && isequal(a.dictionary_page_offset, b.dictionary_page_offset) && isequal(a.statistics, b.statistics) && isequal(a.encoding_stats, b.encoding_stats) && isequal(a.bloom_filter_offset, b.bloom_filter_offset) && isequal(a.bloom_filter_length, b.bloom_filter_length) && isequal(a.size_statistics, b.size_statistics) && isequal(a.geospatial_statistics, b.geospatial_statistics) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::ColumnMetaData, h::UInt)
-    h = hash(:ColumnMetaData, h)
-    h = hash(x.type_, h)
-    h = hash(x.encodings, h)
-    h = hash(x.path_in_schema, h)
-    h = hash(x.codec, h)
-    h = hash(x.num_values, h)
-    h = hash(x.total_uncompressed_size, h)
-    h = hash(x.total_compressed_size, h)
-    h = hash(x.key_value_metadata, h)
-    h = hash(x.data_page_offset, h)
-    h = hash(x.index_page_offset, h)
-    h = hash(x.dictionary_page_offset, h)
-    h = hash(x.statistics, h)
-    h = hash(x.encoding_stats, h)
-    h = hash(x.bloom_filter_offset, h)
-    h = hash(x.bloom_filter_length, h)
-    h = hash(x.size_statistics, h)
-    h = hash(x.geospatial_statistics, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{ColumnMetaData})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{ColumnMetaData})
-    return Thrift.decode(r, ColumnMetaData)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::ColumnMetaData)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{ColumnMetaData})
@@ -4151,35 +2766,8 @@ function Thrift.encode!(w::Thrift.Writer, x::ColumnMetaData)
 end
 
 # Thrift struct EncryptionWithFooterKey
-Base.@kwdef struct EncryptionWithFooterKey
+Base.@kwdef struct EncryptionWithFooterKey <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::EncryptionWithFooterKey, b::EncryptionWithFooterKey)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::EncryptionWithFooterKey, b::EncryptionWithFooterKey)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::EncryptionWithFooterKey, h::UInt)
-    h = hash(:EncryptionWithFooterKey, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{EncryptionWithFooterKey})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{EncryptionWithFooterKey})
-    return Thrift.decode(r, EncryptionWithFooterKey)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::EncryptionWithFooterKey)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{EncryptionWithFooterKey})
@@ -4208,39 +2796,10 @@ function Thrift.encode!(w::Thrift.Writer, x::EncryptionWithFooterKey)
 end
 
 # Thrift struct EncryptionWithColumnKey
-Base.@kwdef struct EncryptionWithColumnKey
+Base.@kwdef struct EncryptionWithColumnKey <: Thrift.ThriftStruct
     path_in_schema::Vector{String}  # 1: required list<string> path_in_schema
     key_metadata::Union{Nothing, Vector{UInt8}} = nothing  # 2: optional binary key_metadata
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::EncryptionWithColumnKey, b::EncryptionWithColumnKey)
-    return a.path_in_schema == b.path_in_schema && a.key_metadata == b.key_metadata && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::EncryptionWithColumnKey, b::EncryptionWithColumnKey)
-    return isequal(a.path_in_schema, b.path_in_schema) && isequal(a.key_metadata, b.key_metadata) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::EncryptionWithColumnKey, h::UInt)
-    h = hash(:EncryptionWithColumnKey, h)
-    h = hash(x.path_in_schema, h)
-    h = hash(x.key_metadata, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{EncryptionWithColumnKey})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{EncryptionWithColumnKey})
-    return Thrift.decode(r, EncryptionWithColumnKey)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::EncryptionWithColumnKey)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{EncryptionWithColumnKey})
@@ -4292,7 +2851,7 @@ function Thrift.encode!(w::Thrift.Writer, x::EncryptionWithColumnKey)
 end
 
 # Thrift union ColumnCryptoMetaData
-struct ColumnCryptoMetaData
+struct ColumnCryptoMetaData <: Thrift.ThriftStruct
     ENCRYPTION_WITH_FOOTER_KEY::Union{Nothing, EncryptionWithFooterKey}  # 1: EncryptionWithFooterKey ENCRYPTION_WITH_FOOTER_KEY
     ENCRYPTION_WITH_COLUMN_KEY::Union{Nothing, EncryptionWithColumnKey}  # 2: EncryptionWithColumnKey ENCRYPTION_WITH_COLUMN_KEY
     unknown_fields::Vector{Thrift.RawField}
@@ -4304,35 +2863,6 @@ end
 
 function ColumnCryptoMetaData(; ENCRYPTION_WITH_FOOTER_KEY=nothing, ENCRYPTION_WITH_COLUMN_KEY=nothing, unknown_fields=Thrift.RawField[])
     return ColumnCryptoMetaData(ENCRYPTION_WITH_FOOTER_KEY, ENCRYPTION_WITH_COLUMN_KEY, unknown_fields)
-end
-
-function Base.:(==)(a::ColumnCryptoMetaData, b::ColumnCryptoMetaData)
-    return a.ENCRYPTION_WITH_FOOTER_KEY == b.ENCRYPTION_WITH_FOOTER_KEY && a.ENCRYPTION_WITH_COLUMN_KEY == b.ENCRYPTION_WITH_COLUMN_KEY && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::ColumnCryptoMetaData, b::ColumnCryptoMetaData)
-    return isequal(a.ENCRYPTION_WITH_FOOTER_KEY, b.ENCRYPTION_WITH_FOOTER_KEY) && isequal(a.ENCRYPTION_WITH_COLUMN_KEY, b.ENCRYPTION_WITH_COLUMN_KEY) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::ColumnCryptoMetaData, h::UInt)
-    h = hash(:ColumnCryptoMetaData, h)
-    h = hash(x.ENCRYPTION_WITH_FOOTER_KEY, h)
-    h = hash(x.ENCRYPTION_WITH_COLUMN_KEY, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{ColumnCryptoMetaData})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{ColumnCryptoMetaData})
-    return Thrift.decode(r, ColumnCryptoMetaData)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::ColumnCryptoMetaData)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{ColumnCryptoMetaData})
@@ -4383,7 +2913,7 @@ function Thrift.encode!(w::Thrift.Writer, x::ColumnCryptoMetaData)
 end
 
 # Thrift struct ColumnChunk
-Base.@kwdef struct ColumnChunk
+Base.@kwdef struct ColumnChunk <: Thrift.ThriftStruct
     file_path::Union{Nothing, String} = nothing  # 1: optional string file_path
     file_offset::Int64 = Int64(0)  # 2: required i64 file_offset = 0
     meta_data::Union{Nothing, ColumnMetaData} = nothing  # 3: optional ColumnMetaData meta_data
@@ -4394,42 +2924,6 @@ Base.@kwdef struct ColumnChunk
     crypto_metadata::Union{Nothing, ColumnCryptoMetaData} = nothing  # 8: optional ColumnCryptoMetaData crypto_metadata
     encrypted_column_metadata::Union{Nothing, Vector{UInt8}} = nothing  # 9: optional binary encrypted_column_metadata
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::ColumnChunk, b::ColumnChunk)
-    return a.file_path == b.file_path && a.file_offset == b.file_offset && a.meta_data == b.meta_data && a.offset_index_offset == b.offset_index_offset && a.offset_index_length == b.offset_index_length && a.column_index_offset == b.column_index_offset && a.column_index_length == b.column_index_length && a.crypto_metadata == b.crypto_metadata && a.encrypted_column_metadata == b.encrypted_column_metadata && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::ColumnChunk, b::ColumnChunk)
-    return isequal(a.file_path, b.file_path) && isequal(a.file_offset, b.file_offset) && isequal(a.meta_data, b.meta_data) && isequal(a.offset_index_offset, b.offset_index_offset) && isequal(a.offset_index_length, b.offset_index_length) && isequal(a.column_index_offset, b.column_index_offset) && isequal(a.column_index_length, b.column_index_length) && isequal(a.crypto_metadata, b.crypto_metadata) && isequal(a.encrypted_column_metadata, b.encrypted_column_metadata) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::ColumnChunk, h::UInt)
-    h = hash(:ColumnChunk, h)
-    h = hash(x.file_path, h)
-    h = hash(x.file_offset, h)
-    h = hash(x.meta_data, h)
-    h = hash(x.offset_index_offset, h)
-    h = hash(x.offset_index_length, h)
-    h = hash(x.column_index_offset, h)
-    h = hash(x.column_index_length, h)
-    h = hash(x.crypto_metadata, h)
-    h = hash(x.encrypted_column_metadata, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{ColumnChunk})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{ColumnChunk})
-    return Thrift.decode(r, ColumnChunk)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::ColumnChunk)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{ColumnChunk})
@@ -4538,7 +3032,7 @@ function Thrift.encode!(w::Thrift.Writer, x::ColumnChunk)
 end
 
 # Thrift struct RowGroup
-Base.@kwdef struct RowGroup
+Base.@kwdef struct RowGroup <: Thrift.ThriftStruct
     columns::Vector{ColumnChunk}  # 1: required list<ColumnChunk> columns
     total_byte_size::Int64  # 2: required i64 total_byte_size
     num_rows::Int64  # 3: required i64 num_rows
@@ -4547,40 +3041,6 @@ Base.@kwdef struct RowGroup
     total_compressed_size::Union{Nothing, Int64} = nothing  # 6: optional i64 total_compressed_size
     ordinal::Union{Nothing, Int16} = nothing  # 7: optional i16 ordinal
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::RowGroup, b::RowGroup)
-    return a.columns == b.columns && a.total_byte_size == b.total_byte_size && a.num_rows == b.num_rows && a.sorting_columns == b.sorting_columns && a.file_offset == b.file_offset && a.total_compressed_size == b.total_compressed_size && a.ordinal == b.ordinal && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::RowGroup, b::RowGroup)
-    return isequal(a.columns, b.columns) && isequal(a.total_byte_size, b.total_byte_size) && isequal(a.num_rows, b.num_rows) && isequal(a.sorting_columns, b.sorting_columns) && isequal(a.file_offset, b.file_offset) && isequal(a.total_compressed_size, b.total_compressed_size) && isequal(a.ordinal, b.ordinal) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::RowGroup, h::UInt)
-    h = hash(:RowGroup, h)
-    h = hash(x.columns, h)
-    h = hash(x.total_byte_size, h)
-    h = hash(x.num_rows, h)
-    h = hash(x.sorting_columns, h)
-    h = hash(x.file_offset, h)
-    h = hash(x.total_compressed_size, h)
-    h = hash(x.ordinal, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{RowGroup})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{RowGroup})
-    return Thrift.decode(r, RowGroup)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::RowGroup)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{RowGroup})
@@ -4678,35 +3138,8 @@ function Thrift.encode!(w::Thrift.Writer, x::RowGroup)
 end
 
 # Thrift struct TypeDefinedOrder
-Base.@kwdef struct TypeDefinedOrder
+Base.@kwdef struct TypeDefinedOrder <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::TypeDefinedOrder, b::TypeDefinedOrder)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::TypeDefinedOrder, b::TypeDefinedOrder)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::TypeDefinedOrder, h::UInt)
-    h = hash(:TypeDefinedOrder, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{TypeDefinedOrder})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{TypeDefinedOrder})
-    return Thrift.decode(r, TypeDefinedOrder)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::TypeDefinedOrder)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{TypeDefinedOrder})
@@ -4735,35 +3168,8 @@ function Thrift.encode!(w::Thrift.Writer, x::TypeDefinedOrder)
 end
 
 # Thrift struct IEEE754TotalOrder
-Base.@kwdef struct IEEE754TotalOrder
+Base.@kwdef struct IEEE754TotalOrder <: Thrift.ThriftStruct
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::IEEE754TotalOrder, b::IEEE754TotalOrder)
-    return a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::IEEE754TotalOrder, b::IEEE754TotalOrder)
-    return isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::IEEE754TotalOrder, h::UInt)
-    h = hash(:IEEE754TotalOrder, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{IEEE754TotalOrder})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{IEEE754TotalOrder})
-    return Thrift.decode(r, IEEE754TotalOrder)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::IEEE754TotalOrder)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{IEEE754TotalOrder})
@@ -4792,7 +3198,7 @@ function Thrift.encode!(w::Thrift.Writer, x::IEEE754TotalOrder)
 end
 
 # Thrift union ColumnOrder
-struct ColumnOrder
+struct ColumnOrder <: Thrift.ThriftStruct
     TYPE_ORDER::Union{Nothing, TypeDefinedOrder}  # 1: TypeDefinedOrder TYPE_ORDER
     IEEE_754_TOTAL_ORDER::Union{Nothing, IEEE754TotalOrder}  # 2: IEEE754TotalOrder IEEE_754_TOTAL_ORDER
     unknown_fields::Vector{Thrift.RawField}
@@ -4804,35 +3210,6 @@ end
 
 function ColumnOrder(; TYPE_ORDER=nothing, IEEE_754_TOTAL_ORDER=nothing, unknown_fields=Thrift.RawField[])
     return ColumnOrder(TYPE_ORDER, IEEE_754_TOTAL_ORDER, unknown_fields)
-end
-
-function Base.:(==)(a::ColumnOrder, b::ColumnOrder)
-    return a.TYPE_ORDER == b.TYPE_ORDER && a.IEEE_754_TOTAL_ORDER == b.IEEE_754_TOTAL_ORDER && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::ColumnOrder, b::ColumnOrder)
-    return isequal(a.TYPE_ORDER, b.TYPE_ORDER) && isequal(a.IEEE_754_TOTAL_ORDER, b.IEEE_754_TOTAL_ORDER) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::ColumnOrder, h::UInt)
-    h = hash(:ColumnOrder, h)
-    h = hash(x.TYPE_ORDER, h)
-    h = hash(x.IEEE_754_TOTAL_ORDER, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{ColumnOrder})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{ColumnOrder})
-    return Thrift.decode(r, ColumnOrder)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::ColumnOrder)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{ColumnOrder})
@@ -4883,41 +3260,11 @@ function Thrift.encode!(w::Thrift.Writer, x::ColumnOrder)
 end
 
 # Thrift struct PageLocation
-Base.@kwdef struct PageLocation
+Base.@kwdef struct PageLocation <: Thrift.ThriftStruct
     offset::Int64  # 1: required i64 offset
     compressed_page_size::Int32  # 2: required i32 compressed_page_size
     first_row_index::Int64  # 3: required i64 first_row_index
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::PageLocation, b::PageLocation)
-    return a.offset == b.offset && a.compressed_page_size == b.compressed_page_size && a.first_row_index == b.first_row_index && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::PageLocation, b::PageLocation)
-    return isequal(a.offset, b.offset) && isequal(a.compressed_page_size, b.compressed_page_size) && isequal(a.first_row_index, b.first_row_index) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::PageLocation, h::UInt)
-    h = hash(:PageLocation, h)
-    h = hash(x.offset, h)
-    h = hash(x.compressed_page_size, h)
-    h = hash(x.first_row_index, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{PageLocation})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{PageLocation})
-    return Thrift.decode(r, PageLocation)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::PageLocation)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{PageLocation})
@@ -4969,39 +3316,10 @@ function Thrift.encode!(w::Thrift.Writer, x::PageLocation)
 end
 
 # Thrift struct OffsetIndex
-Base.@kwdef struct OffsetIndex
+Base.@kwdef struct OffsetIndex <: Thrift.ThriftStruct
     page_locations::Vector{PageLocation}  # 1: required list<PageLocation> page_locations
     unencoded_byte_array_data_bytes::Union{Nothing, Vector{Int64}} = nothing  # 2: optional list<i64> unencoded_byte_array_data_bytes
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::OffsetIndex, b::OffsetIndex)
-    return a.page_locations == b.page_locations && a.unencoded_byte_array_data_bytes == b.unencoded_byte_array_data_bytes && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::OffsetIndex, b::OffsetIndex)
-    return isequal(a.page_locations, b.page_locations) && isequal(a.unencoded_byte_array_data_bytes, b.unencoded_byte_array_data_bytes) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::OffsetIndex, h::UInt)
-    h = hash(:OffsetIndex, h)
-    h = hash(x.page_locations, h)
-    h = hash(x.unencoded_byte_array_data_bytes, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{OffsetIndex})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{OffsetIndex})
-    return Thrift.decode(r, OffsetIndex)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::OffsetIndex)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{OffsetIndex})
@@ -5058,7 +3376,7 @@ function Thrift.encode!(w::Thrift.Writer, x::OffsetIndex)
 end
 
 # Thrift struct ColumnIndex
-Base.@kwdef struct ColumnIndex
+Base.@kwdef struct ColumnIndex <: Thrift.ThriftStruct
     null_pages::Vector{Bool}  # 1: required list<bool> null_pages
     min_values::Vector{Vector{UInt8}}  # 2: required list<binary> min_values
     max_values::Vector{Vector{UInt8}}  # 3: required list<binary> max_values
@@ -5068,41 +3386,6 @@ Base.@kwdef struct ColumnIndex
     definition_level_histograms::Union{Nothing, Vector{Int64}} = nothing  # 7: optional list<i64> definition_level_histograms
     nan_counts::Union{Nothing, Vector{Int64}} = nothing  # 8: optional list<i64> nan_counts
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::ColumnIndex, b::ColumnIndex)
-    return a.null_pages == b.null_pages && a.min_values == b.min_values && a.max_values == b.max_values && a.boundary_order == b.boundary_order && a.null_counts == b.null_counts && a.repetition_level_histograms == b.repetition_level_histograms && a.definition_level_histograms == b.definition_level_histograms && a.nan_counts == b.nan_counts && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::ColumnIndex, b::ColumnIndex)
-    return isequal(a.null_pages, b.null_pages) && isequal(a.min_values, b.min_values) && isequal(a.max_values, b.max_values) && isequal(a.boundary_order, b.boundary_order) && isequal(a.null_counts, b.null_counts) && isequal(a.repetition_level_histograms, b.repetition_level_histograms) && isequal(a.definition_level_histograms, b.definition_level_histograms) && isequal(a.nan_counts, b.nan_counts) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::ColumnIndex, h::UInt)
-    h = hash(:ColumnIndex, h)
-    h = hash(x.null_pages, h)
-    h = hash(x.min_values, h)
-    h = hash(x.max_values, h)
-    h = hash(x.boundary_order, h)
-    h = hash(x.null_counts, h)
-    h = hash(x.repetition_level_histograms, h)
-    h = hash(x.definition_level_histograms, h)
-    h = hash(x.nan_counts, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{ColumnIndex})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{ColumnIndex})
-    return Thrift.decode(r, ColumnIndex)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::ColumnIndex)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{ColumnIndex})
@@ -5232,41 +3515,11 @@ function Thrift.encode!(w::Thrift.Writer, x::ColumnIndex)
 end
 
 # Thrift struct AesGcmV1
-Base.@kwdef struct AesGcmV1
+Base.@kwdef struct AesGcmV1 <: Thrift.ThriftStruct
     aad_prefix::Union{Nothing, Vector{UInt8}} = nothing  # 1: optional binary aad_prefix
     aad_file_unique::Union{Nothing, Vector{UInt8}} = nothing  # 2: optional binary aad_file_unique
     supply_aad_prefix::Union{Nothing, Bool} = nothing  # 3: optional bool supply_aad_prefix
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::AesGcmV1, b::AesGcmV1)
-    return a.aad_prefix == b.aad_prefix && a.aad_file_unique == b.aad_file_unique && a.supply_aad_prefix == b.supply_aad_prefix && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::AesGcmV1, b::AesGcmV1)
-    return isequal(a.aad_prefix, b.aad_prefix) && isequal(a.aad_file_unique, b.aad_file_unique) && isequal(a.supply_aad_prefix, b.supply_aad_prefix) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::AesGcmV1, h::UInt)
-    h = hash(:AesGcmV1, h)
-    h = hash(x.aad_prefix, h)
-    h = hash(x.aad_file_unique, h)
-    h = hash(x.supply_aad_prefix, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{AesGcmV1})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{AesGcmV1})
-    return Thrift.decode(r, AesGcmV1)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::AesGcmV1)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{AesGcmV1})
@@ -5323,41 +3576,11 @@ function Thrift.encode!(w::Thrift.Writer, x::AesGcmV1)
 end
 
 # Thrift struct AesGcmCtrV1
-Base.@kwdef struct AesGcmCtrV1
+Base.@kwdef struct AesGcmCtrV1 <: Thrift.ThriftStruct
     aad_prefix::Union{Nothing, Vector{UInt8}} = nothing  # 1: optional binary aad_prefix
     aad_file_unique::Union{Nothing, Vector{UInt8}} = nothing  # 2: optional binary aad_file_unique
     supply_aad_prefix::Union{Nothing, Bool} = nothing  # 3: optional bool supply_aad_prefix
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::AesGcmCtrV1, b::AesGcmCtrV1)
-    return a.aad_prefix == b.aad_prefix && a.aad_file_unique == b.aad_file_unique && a.supply_aad_prefix == b.supply_aad_prefix && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::AesGcmCtrV1, b::AesGcmCtrV1)
-    return isequal(a.aad_prefix, b.aad_prefix) && isequal(a.aad_file_unique, b.aad_file_unique) && isequal(a.supply_aad_prefix, b.supply_aad_prefix) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::AesGcmCtrV1, h::UInt)
-    h = hash(:AesGcmCtrV1, h)
-    h = hash(x.aad_prefix, h)
-    h = hash(x.aad_file_unique, h)
-    h = hash(x.supply_aad_prefix, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{AesGcmCtrV1})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{AesGcmCtrV1})
-    return Thrift.decode(r, AesGcmCtrV1)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::AesGcmCtrV1)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{AesGcmCtrV1})
@@ -5414,7 +3637,7 @@ function Thrift.encode!(w::Thrift.Writer, x::AesGcmCtrV1)
 end
 
 # Thrift union EncryptionAlgorithm
-struct EncryptionAlgorithm
+struct EncryptionAlgorithm <: Thrift.ThriftStruct
     AES_GCM_V1::Union{Nothing, AesGcmV1}  # 1: AesGcmV1 AES_GCM_V1
     AES_GCM_CTR_V1::Union{Nothing, AesGcmCtrV1}  # 2: AesGcmCtrV1 AES_GCM_CTR_V1
     unknown_fields::Vector{Thrift.RawField}
@@ -5426,35 +3649,6 @@ end
 
 function EncryptionAlgorithm(; AES_GCM_V1=nothing, AES_GCM_CTR_V1=nothing, unknown_fields=Thrift.RawField[])
     return EncryptionAlgorithm(AES_GCM_V1, AES_GCM_CTR_V1, unknown_fields)
-end
-
-function Base.:(==)(a::EncryptionAlgorithm, b::EncryptionAlgorithm)
-    return a.AES_GCM_V1 == b.AES_GCM_V1 && a.AES_GCM_CTR_V1 == b.AES_GCM_CTR_V1 && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::EncryptionAlgorithm, b::EncryptionAlgorithm)
-    return isequal(a.AES_GCM_V1, b.AES_GCM_V1) && isequal(a.AES_GCM_CTR_V1, b.AES_GCM_CTR_V1) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::EncryptionAlgorithm, h::UInt)
-    h = hash(:EncryptionAlgorithm, h)
-    h = hash(x.AES_GCM_V1, h)
-    h = hash(x.AES_GCM_CTR_V1, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{EncryptionAlgorithm})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{EncryptionAlgorithm})
-    return Thrift.decode(r, EncryptionAlgorithm)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::EncryptionAlgorithm)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{EncryptionAlgorithm})
@@ -5505,7 +3699,7 @@ function Thrift.encode!(w::Thrift.Writer, x::EncryptionAlgorithm)
 end
 
 # Thrift struct FileMetaData
-Base.@kwdef struct FileMetaData
+Base.@kwdef struct FileMetaData <: Thrift.ThriftStruct
     version::Int32  # 1: required i32 version
     schema::Vector{SchemaElement}  # 2: required list<SchemaElement> schema
     num_rows::Int64  # 3: required i64 num_rows
@@ -5516,42 +3710,6 @@ Base.@kwdef struct FileMetaData
     encryption_algorithm::Union{Nothing, EncryptionAlgorithm} = nothing  # 8: optional EncryptionAlgorithm encryption_algorithm
     footer_signing_key_metadata::Union{Nothing, Vector{UInt8}} = nothing  # 9: optional binary footer_signing_key_metadata
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::FileMetaData, b::FileMetaData)
-    return a.version == b.version && a.schema == b.schema && a.num_rows == b.num_rows && a.row_groups == b.row_groups && a.key_value_metadata == b.key_value_metadata && a.created_by == b.created_by && a.column_orders == b.column_orders && a.encryption_algorithm == b.encryption_algorithm && a.footer_signing_key_metadata == b.footer_signing_key_metadata && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::FileMetaData, b::FileMetaData)
-    return isequal(a.version, b.version) && isequal(a.schema, b.schema) && isequal(a.num_rows, b.num_rows) && isequal(a.row_groups, b.row_groups) && isequal(a.key_value_metadata, b.key_value_metadata) && isequal(a.created_by, b.created_by) && isequal(a.column_orders, b.column_orders) && isequal(a.encryption_algorithm, b.encryption_algorithm) && isequal(a.footer_signing_key_metadata, b.footer_signing_key_metadata) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::FileMetaData, h::UInt)
-    h = hash(:FileMetaData, h)
-    h = hash(x.version, h)
-    h = hash(x.schema, h)
-    h = hash(x.num_rows, h)
-    h = hash(x.row_groups, h)
-    h = hash(x.key_value_metadata, h)
-    h = hash(x.created_by, h)
-    h = hash(x.column_orders, h)
-    h = hash(x.encryption_algorithm, h)
-    h = hash(x.footer_signing_key_metadata, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{FileMetaData})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{FileMetaData})
-    return Thrift.decode(r, FileMetaData)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::FileMetaData)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{FileMetaData})
@@ -5675,39 +3833,10 @@ function Thrift.encode!(w::Thrift.Writer, x::FileMetaData)
 end
 
 # Thrift struct FileCryptoMetaData
-Base.@kwdef struct FileCryptoMetaData
+Base.@kwdef struct FileCryptoMetaData <: Thrift.ThriftStruct
     encryption_algorithm::EncryptionAlgorithm  # 1: required EncryptionAlgorithm encryption_algorithm
     key_metadata::Union{Nothing, Vector{UInt8}} = nothing  # 2: optional binary key_metadata
     unknown_fields::Vector{Thrift.RawField} = Thrift.RawField[]
-end
-
-function Base.:(==)(a::FileCryptoMetaData, b::FileCryptoMetaData)
-    return a.encryption_algorithm == b.encryption_algorithm && a.key_metadata == b.key_metadata && a.unknown_fields == b.unknown_fields
-end
-
-function Base.isequal(a::FileCryptoMetaData, b::FileCryptoMetaData)
-    return isequal(a.encryption_algorithm, b.encryption_algorithm) && isequal(a.key_metadata, b.key_metadata) && isequal(a.unknown_fields, b.unknown_fields)
-end
-
-function Base.hash(x::FileCryptoMetaData, h::UInt)
-    h = hash(:FileCryptoMetaData, h)
-    h = hash(x.encryption_algorithm, h)
-    h = hash(x.key_metadata, h)
-    h = hash(x.unknown_fields, h)
-    return h
-end
-
-function Thrift.typecode(::Core.Type{FileCryptoMetaData})
-    return Thrift.STRUCT
-end
-
-function Thrift.readelement(r::Thrift.Reader, ::Core.Type{FileCryptoMetaData})
-    return Thrift.decode(r, FileCryptoMetaData)
-end
-
-function Thrift.writeelement!(w::Thrift.Writer, x::FileCryptoMetaData)
-    Thrift.encode!(w, x)
-    return
 end
 
 function Thrift.decode(r::Thrift.Reader, ::Core.Type{FileCryptoMetaData})

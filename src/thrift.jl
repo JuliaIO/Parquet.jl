@@ -20,6 +20,35 @@ const STRUCT = 0x0c
 
 abstract type ThriftEnum end
 
+# A generated Thrift struct or union. `==`, `isequal`, and `hash` cover every field in
+# order; generated functions unroll them, so each struct compiles its own comparison.
+abstract type ThriftStruct end
+
+# `f(a.name, b.name) && ...` over the fields of `T`.
+function _fieldwise(f::Symbol, ::Type{T}) where {T}
+    return foldr(fieldnames(T); init=true) do name, rest
+        return :($f(getfield(a, $(QuoteNode(name))), getfield(b, $(QuoteNode(name)))) &&
+            $rest)
+    end
+end
+
+@generated function Base.:(==)(a::T, b::T) where {T<:ThriftStruct}
+    return _fieldwise(:(==), T)
+end
+
+@generated function Base.isequal(a::T, b::T) where {T<:ThriftStruct}
+    return _fieldwise(:isequal, T)
+end
+
+@generated function Base.hash(x::T, h::UInt) where {T<:ThriftStruct}
+    steps = [:(h = hash(getfield(x, $(QuoteNode(name))), h)) for name in fieldnames(T)]
+    return quote
+        h = hash($(QuoteNode(nameof(T))), h)
+        $(steps...)
+        return h
+    end
+end
+
 """
     RawField
 
@@ -461,6 +490,14 @@ function typecode(::Type{Vector{Pair{K,V}}}) where {K,V}
     return MAP
 end
 
+function typecode(::Type{<:ThriftEnum})
+    return I32
+end
+
+function typecode(::Type{<:ThriftStruct})
+    return STRUCT
+end
+
 function matches(type::UInt8, ::Type{Bool})
     return type == BOOL_TRUE || type == BOOL_FALSE
 end
@@ -511,6 +548,14 @@ function readelement(r::Reader, ::Type{Vector{Pair{K,V}}}) where {K,V}
     value = readmap(r, K, V)
     value === nothing && throw(FormatError("Thrift nested map element type mismatch"))
     return value
+end
+
+function readelement(r::Reader, ::Type{T}) where {T<:ThriftEnum}
+    return T(readi32(r))
+end
+
+function readelement(r::Reader, ::Type{T}) where {T<:ThriftStruct}
+    return decode(r, T)
 end
 
 """
@@ -804,6 +849,16 @@ end
 
 function writeelement!(w::Writer, value::Vector{Pair{K,V}}) where {K,V}
     writemap!(w, value)
+    return
+end
+
+function writeelement!(w::Writer, value::ThriftEnum)
+    writei32!(w, value.value)
+    return
+end
+
+function writeelement!(w::Writer, value::ThriftStruct)
+    encode!(w, value)
     return
 end
 

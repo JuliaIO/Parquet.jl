@@ -487,26 +487,13 @@ function emitenum(io::IO, def::EnumDef)
     println(io, "    return (", names, length(def.values) == 1 ? "," : "", ")")
     println(io, "end")
     println(io)
-    println(io, "function Thrift.typecode(::Core.Type{T})")
-    println(io, "    return Thrift.I32")
-    println(io, "end")
-    println(io)
-    println(io, "function Thrift.readelement(r::Thrift.Reader, ::Core.Type{T})")
-    println(io, "    return T(Thrift.readi32(r))")
-    println(io, "end")
-    println(io)
-    println(io, "function Thrift.writeelement!(w::Thrift.Writer, x::T)")
-    println(io, "    Thrift.writei32!(w, x.value)")
-    println(io, "    return")
-    println(io, "end")
-    println(io)
     println(io, "end")
     return
 end
 
 function emitstructdef(io::IO, ctx::Context, def::StructDef)
     println(io, "# Thrift struct ", def.name)
-    println(io, "Base.@kwdef struct ", def.name)
+    println(io, "Base.@kwdef struct ", def.name, " <: Thrift.ThriftStruct")
     for field in def.fields
         jt = fieldtype(ctx, def, field)
         if hasdefault(def, field)
@@ -531,7 +518,7 @@ function emituniondef(io::IO, ctx::Context, def::StructDef)
     names = [fieldname(field) for field in def.fields]
     args = join(vcat(names, "unknown_fields"), ", ")
     println(io, "# Thrift union ", def.name)
-    println(io, "struct ", def.name)
+    println(io, "struct ", def.name, " <: Thrift.ThriftStruct")
     for field in def.fields
         println(io, "    ", fieldname(field), "::", fieldtype(ctx, def, field), "  ", fieldcomment(field))
     end
@@ -545,45 +532,6 @@ function emituniondef(io::IO, ctx::Context, def::StructDef)
     kwargs = join(vcat(["$name=nothing" for name in names], "unknown_fields=Thrift.RawField[]"), ", ")
     println(io, "function ", def.name, "(; ", kwargs, ")")
     println(io, "    return ", def.name, "(", args, ")")
-    println(io, "end")
-    return
-end
-
-function emitequality(io::IO, def::StructDef)
-    names = [fieldname(field) for field in def.fields]
-    push!(names, "unknown_fields")
-    println(io)
-    println(io, "function Base.:(==)(a::", def.name, ", b::", def.name, ")")
-    println(io, "    return ", join(("a.$name == b.$name" for name in names), " && "))
-    println(io, "end")
-    println(io)
-    println(io, "function Base.isequal(a::", def.name, ", b::", def.name, ")")
-    println(io, "    return ", join(("isequal(a.$name, b.$name)" for name in names), " && "))
-    println(io, "end")
-    println(io)
-    println(io, "function Base.hash(x::", def.name, ", h::UInt)")
-    println(io, "    h = hash(:", def.name, ", h)")
-    for name in names
-        println(io, "    h = hash(x.", name, ", h)")
-    end
-    println(io, "    return h")
-    println(io, "end")
-    return
-end
-
-function emitelementhelpers(io::IO, def::StructDef)
-    println(io)
-    println(io, "function Thrift.typecode(::Core.Type{", def.name, "})")
-    println(io, "    return Thrift.STRUCT")
-    println(io, "end")
-    println(io)
-    println(io, "function Thrift.readelement(r::Thrift.Reader, ::Core.Type{", def.name, "})")
-    println(io, "    return Thrift.decode(r, ", def.name, ")")
-    println(io, "end")
-    println(io)
-    println(io, "function Thrift.writeelement!(w::Thrift.Writer, x::", def.name, ")")
-    println(io, "    Thrift.encode!(w, x)")
-    println(io, "    return")
     println(io, "end")
     return
 end
@@ -695,8 +643,6 @@ function emitstruct(io::IO, ctx::Context, def::StructDef)
     allunique(ids) || error("duplicate field ids in $(def.name)")
     allunique(fieldname(field) for field in def.fields) || error("duplicate field names in $(def.name)")
     def.kind == :union ? emituniondef(io, ctx, def) : emitstructdef(io, ctx, def)
-    emitequality(io, def)
-    emitelementhelpers(io, def)
     emitdecode(io, ctx, def)
     emitencode(io, ctx, def)
     return
