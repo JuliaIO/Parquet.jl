@@ -147,8 +147,10 @@ end
 
 function _leafspecs(schema::Schema, options::_WriteOptions)
     plans = schema.leaves
-    choices = _writeencodingchoices(plans, options.encoding, options.dictionary)
-    blooms = _bloomleaves(plans, options.bloomfilter)
+    # The keyword values are untyped; the resolvers compile for their run-time types.
+    choices = _barrier(_writeencodingchoices, plans, options.encoding,
+        options.dictionary)::Vector{_WriteEncodingChoice}
+    blooms = _barrier(_bloomleaves, plans, options.bloomfilter)::Vector{Bool}
     leaves = _LeafSpec[]
     for (node, choice, bloom) in zip(schema.leaves, choices, blooms)
         element = node.element

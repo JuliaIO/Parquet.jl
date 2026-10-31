@@ -7,7 +7,7 @@ function selectorleaf(ordinal::Integer, path::Vector{String}, values::AbstractVe
         Parquet.SchemaNode[])
 end
 
-function assertencoding(choice::Parquet.WriteEncodingChoice, encoding;
+function assertencoding(choice::Parquet._WriteEncodingChoice, encoding;
     dictionary::Bool=false)
     @test choice.encoding == encoding
     @test choice.dictionary == dictionary

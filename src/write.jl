@@ -1,6 +1,6 @@
 import Tables
 
-struct WriteEncodingChoice
+struct _WriteEncodingChoice
     encoding::Union{Nothing,Metadata.Encoding.T}
     dictionary::Bool
 end
@@ -10,18 +10,8 @@ function _writevalueerror(path::AbstractString, err)
     return ArgumentError("cannot write a value of field $(repr(String(path))): $message")
 end
 
-function _writecolumnname(name::Symbol)
-    return String(name)
-end
-
-function _writecolumnname(name::AbstractString)
-    return String(name)
-end
-
-function _writecolumnname(name)
-    throw(ArgumentError(
-        "Parquet column names must be Symbols or strings, got $(typeof(name))"))
-end
+_writecolumnname(name) = name isa Union{Symbol,AbstractString} ? String(name) :
+    throw(ArgumentError("Parquet column names must be Symbols or strings, got $(typeof(name))"))
 
 function _validatewritecolumnnames(names)
     normalized = String[]
@@ -482,23 +472,18 @@ end
     _bloomleaves(leaves, bloomfilter) -> Vector{Bool}
 
 Which leaves get bloom filters: all but BOOLEAN leaves for `true`, none for `false`, or
-the leaves a selector or collection of selectors names (column names, leaf path tuples,
-or leaf ordinals, as in encoding overrides).
+the leaves a selector or collection of selectors names (see `_selectleaf`).
 """
-function _bloomleaves(leaves::Vector{SchemaNode}, bloomfilter::Bool)
-    return Bool[bloomfilter && leaf.element.type_ != Metadata.Type.BOOLEAN
-        for leaf in leaves]
-end
-
-_bloomleaves(leaves::Vector{SchemaNode}, selector::Union{Symbol,AbstractString,Integer}) =
-    _bloomleaves(leaves, (selector,))
-
-function _bloomleaves(leaves::Vector{SchemaNode},
-        selectors::Union{AbstractVector,AbstractSet,Tuple})
+function _bloomleaves(leaves::Vector{SchemaNode}, bloomfilter)
+    bloomfilter isa Bool && return Bool[bloomfilter &&
+        leaf.element.type_ != Metadata.Type.BOOLEAN for leaf in leaves]
+    selectors = bloomfilter isa Union{Symbol,AbstractString,Integer} ? (bloomfilter,) :
+        bloomfilter isa Union{AbstractVector,AbstractSet,Tuple} ? bloomfilter :
+        throw(ArgumentError("bloomfilter must be a Bool, a column selector, or a " *
+            "collection of selectors, got $(typeof(bloomfilter))"))
     flags = fill(false, length(leaves))
     for selector in selectors
-        index = _writeencodingleafindex(leaves, _writeencodingselector(selector);
-            policy="bloomfilter")
+        index = _barrier(_selectleaf, leaves, selector, "bloomfilter")::Int
         leaves[index].element.type_ == Metadata.Type.BOOLEAN && throw(ArgumentError(
             "bloom filters are not written for BOOLEAN columns; $(repr(selector)) is one"))
         flags[index] = true
@@ -506,9 +491,37 @@ function _bloomleaves(leaves::Vector{SchemaNode},
     return flags
 end
 
-_bloomleaves(::Vector{SchemaNode}, bloomfilter) = throw(ArgumentError(
-    "bloomfilter must be a Bool, a column selector, or a collection of selectors, got " *
-    "$(typeof(bloomfilter))"))
+# The leaf that `selector` names in the `keyword` argument (encoding or bloomfilter): a
+# column name as a Symbol or string (a flat column, else the one leaf of that top-level
+# field), a tuple of leaf path names, or a leaf ordinal.
+function _selectleaf(leaves::Vector{SchemaNode}, selector, keyword::String)
+    if selector isa Union{Symbol,AbstractString}
+        name = String(selector)
+        matches = findall(leaf -> leaf.path == [name], leaves)
+        isempty(matches) && (matches = findall(leaf -> !isempty(leaf.path) &&
+            first(leaf.path) == name, leaves))
+        kind = "column"
+    elseif selector isa Tuple
+        !isempty(selector) && all(s -> s isa Union{Symbol,AbstractString}, selector) ||
+            throw(ArgumentError("a leaf path in $keyword must be a tuple of Symbols or " *
+                "strings, got $(repr(selector))"))
+        path = String[String(segment) for segment in selector]
+        matches = findall(leaf -> leaf.path == path, leaves)
+        kind = "leaf path"
+    elseif selector isa Integer && !(selector isa Bool)
+        selector > 0 || throw(ArgumentError(
+            "a leaf ordinal in $keyword must be positive, got $selector"))
+        matches = findall(leaf -> leaf.column_index == selector, leaves)
+        kind = "leaf ordinal"
+    else
+        throw(ArgumentError("a column selector in $keyword must be a name (Symbol or " *
+            "string), a tuple of leaf path names, or a leaf ordinal, got $(typeof(selector))"))
+    end
+    isempty(matches) && throw(ArgumentError("unknown $kind $(repr(selector)) in $keyword"))
+    length(matches) == 1 || throw(ArgumentError("$kind $(repr(selector)) in $keyword " *
+        "names $(length(matches)) leaves; use a leaf path tuple or a leaf ordinal"))
+    return only(matches)
+end
 
 # Scalar element types the flat column writer maps exactly as the nested writer does.
 function _flatwritetype(::Type{T}) where {T}
@@ -524,243 +537,81 @@ function _flatwritable(values::AbstractVector)
     return _flatwritetype(eltype(values))
 end
 
-function _writeencoding(::Nothing)
-    return nothing
-end
+# The encodings `encoding=` may name, by their lowercase names.
+const _WRITE_ENCODINGS = Dict(:plain => Metadata.Encoding.PLAIN,
+    :delta_binary_packed => Metadata.Encoding.DELTA_BINARY_PACKED,
+    :delta_length_byte_array => Metadata.Encoding.DELTA_LENGTH_BYTE_ARRAY,
+    :delta_byte_array => Metadata.Encoding.DELTA_BYTE_ARRAY,
+    :byte_stream_split => Metadata.Encoding.BYTE_STREAM_SPLIT, :rle => Metadata.Encoding.RLE)
 
-function _writeencoding(encoding::Metadata.Encoding.T)
-    encoding == Metadata.Encoding.PLAIN && return encoding
-    encoding == Metadata.Encoding.DELTA_BINARY_PACKED && return encoding
-    encoding == Metadata.Encoding.DELTA_LENGTH_BYTE_ARRAY && return encoding
-    encoding == Metadata.Encoding.DELTA_BYTE_ARRAY && return encoding
-    encoding == Metadata.Encoding.BYTE_STREAM_SPLIT && return encoding
-    encoding == Metadata.Encoding.RLE && return encoding
-    encoding in (Metadata.Encoding.PLAIN_DICTIONARY, Metadata.Encoding.RLE_DICTIONARY) &&
-        throw(ArgumentError(
-            "dictionary encodings cannot be selected directly; use :dictionary"))
-    encoding == Metadata.Encoding.BIT_PACKED &&
-        throw(ArgumentError("deprecated BIT_PACKED encoding is read-only"))
-    throw(ArgumentError("unsupported explicit Parquet value encoding $encoding"))
-end
-
-function _writeencoding(encoding::Symbol)
-    name = Symbol(lowercase(String(encoding)))
-    name === :plain && return Metadata.Encoding.PLAIN
-    name === :delta_binary_packed && return Metadata.Encoding.DELTA_BINARY_PACKED
-    name === :delta_length_byte_array && return Metadata.Encoding.DELTA_LENGTH_BYTE_ARRAY
-    name === :delta_byte_array && return Metadata.Encoding.DELTA_BYTE_ARRAY
-    name === :byte_stream_split && return Metadata.Encoding.BYTE_STREAM_SPLIT
-    name === :rle && return Metadata.Encoding.RLE
-    name in (:plain_dictionary, :rle_dictionary) &&
-        throw(ArgumentError(
-            "dictionary encodings cannot be selected directly; use :dictionary"))
-    name === :bit_packed &&
-        throw(ArgumentError("deprecated BIT_PACKED encoding is read-only"))
-    throw(ArgumentError("unknown explicit Parquet value encoding $(repr(encoding))"))
-end
-
-function _writeencoding(encoding::AbstractString)
-    return _writeencoding(Symbol(encoding))
-end
-
-function _writeencoding(encoding)
-    throw(ArgumentError(
-        "explicit Parquet value encoding must be a Symbol, string, Encoding value, or nothing"))
-end
-
-function _writeencodingchoice(encoding::Metadata.Encoding.T)
-    return WriteEncodingChoice(_writeencoding(encoding), false)
-end
-
-function _writeencodingchoice(encoding::Symbol)
-    Symbol(lowercase(String(encoding))) === :dictionary &&
-        return WriteEncodingChoice(nothing, true)
-    return WriteEncodingChoice(_writeencoding(encoding), false)
-end
-
-function _writeencodingchoice(encoding::AbstractString)
-    return _writeencodingchoice(Symbol(encoding))
-end
-
-function _writeencodingchoice(::Nothing)
-    throw(ArgumentError(
-        "a per-column Parquet encoding cannot be nothing; omit the column override"))
-end
-
+# The choice an `encoding=` value names: `:dictionary`, or one of _WRITE_ENCODINGS as a
+# Symbol, string, or `Metadata.Encoding` value (case does not matter).
 function _writeencodingchoice(encoding)
-    throw(ArgumentError(
-        "a Parquet encoding must be a Symbol, string, or Encoding value, got $(typeof(encoding))"))
+    encoding isa Union{Symbol,AbstractString,Metadata.Encoding.T} || throw(ArgumentError(
+        "a Parquet encoding must be a Symbol, string, or Encoding value, got " *
+        (encoding === nothing ? "nothing (omit the column instead)" : string(typeof(encoding)))))
+    name = encoding isa Metadata.Encoding.T ? something(Thrift.name(encoding), :unknown) :
+        Symbol(encoding)
+    name = Symbol(lowercase(String(name)))
+    name === :dictionary && return _WriteEncodingChoice(nothing, true)
+    name in (:plain_dictionary, :rle_dictionary) && throw(ArgumentError(
+        "dictionary encodings cannot be selected directly; use :dictionary"))
+    name === :bit_packed && throw(ArgumentError(
+        "deprecated BIT_PACKED encoding is read-only"))
+    value = get(_WRITE_ENCODINGS, name, nothing)
+    value === nothing && throw(ArgumentError("unknown Parquet value encoding " *
+        "$(repr(encoding)); use :dictionary, :plain, :delta_binary_packed, " *
+        ":delta_length_byte_array, :delta_byte_array, :byte_stream_split, or :rle"))
+    return _WriteEncodingChoice(value, false)
 end
 
-function _validatewriteencodingchoice(column::Metadata.SchemaElement, choice::WriteEncodingChoice)
-    encoding = choice.encoding
-    encoding === nothing || _validatewriteencoding(column, encoding)
-    return
-end
-
-function _writeencodingselector(selector::Integer)
-    selector isa Bool && throw(ArgumentError(
-        "a Parquet physical leaf ordinal must be a positive integer"))
-    selector > 0 || throw(ArgumentError(
-        "a Parquet physical leaf ordinal must be positive, got $selector"))
-    return (:ordinal, selector)
-end
-
-function _writeencodingselector(selector::Tuple)
-    isempty(selector) && throw(ArgumentError(
-        "a Parquet physical leaf path selector cannot be empty"))
-    path = String[]
-    sizehint!(path, length(selector))
-    for segment in selector
-        segment isa Union{Symbol,AbstractString} || throw(ArgumentError(
-            "Parquet physical leaf path segments must be Symbols or strings, got $(typeof(segment))"))
-        push!(path, String(segment))
-    end
-    return (:path, Tuple(path))
-end
-
-function _writeencodingselector(selector::Symbol)
-    return (:name, String(selector))
-end
-
-function _writeencodingselector(selector::AbstractString)
-    return (:name, String(selector))
-end
-
-function _writeencodingselector(selector)
-    throw(ArgumentError(
-        "a Parquet leaf encoding selector must be a positive integer, exact path tuple, Symbol, or string, got $(typeof(selector))"))
-end
-
-function _writepathmatches(path::Vector{String}, selector::Tuple)
-    length(path) == length(selector) || return false
-    for (pathsegment, selectorsegment) in zip(path, selector)
-        pathsegment == selectorsegment || return false
-    end
-    return true
-end
-
-function _singlewriteencodingmatch(matches::Vector{Int}, selector; kind::String,
-        policy::String)
-    isempty(matches) && throw(ArgumentError(
-        "unknown Parquet writer $kind $(repr(selector)) in $policy"))
-    length(matches) == 1 || throw(ArgumentError(
-        "ambiguous Parquet writer $kind $(repr(selector)) selects multiple physical leaves; use a positive leaf ordinal"))
-    return only(matches)
-end
-
-function _writeencodingleafindex(leaves::Vector{SchemaNode},
-    selector::Tuple{Symbol,<:Integer}; policy::String="encoding policy")
-    ordinal = selector[2]
-    matches = Int[]
-    for (index, leaf) in enumerate(leaves)
-        leaf.column_index == ordinal && push!(matches, index)
-    end
-    return _singlewriteencodingmatch(matches, ordinal;
-        kind="physical leaf ordinal", policy)
-end
-
-function _writeencodingleafindex(leaves::Vector{SchemaNode},
-    selector::Tuple{Symbol,<:Tuple}; policy::String="encoding policy")
-    path = selector[2]
-    matches = Int[]
-    for (index, leaf) in enumerate(leaves)
-        _writepathmatches(leaf.path, path) && push!(matches, index)
-    end
-    return _singlewriteencodingmatch(matches, path;
-        kind="physical leaf path", policy)
-end
-
-function _writeencodingleafindex(leaves::Vector{SchemaNode},
-    selector::Tuple{Symbol,String}; policy::String="encoding policy")
-    name = selector[2]
-    flat = Int[]
-    for (index, leaf) in enumerate(leaves)
-        length(leaf.path) == 1 && only(leaf.path) == name && push!(flat, index)
-    end
-    isempty(flat) || return _singlewriteencodingmatch(flat, name;
-        kind="column", policy)
-    group = Int[]
-    for (index, leaf) in enumerate(leaves)
-        !isempty(leaf.path) && first(leaf.path) == name && push!(group, index)
-    end
-    return _singlewriteencodingmatch(group, name;
-        kind="top-level field", policy)
-end
-
-function _mappedwriteencodingchoices(leaves::Vector{SchemaNode}, entries,
-    dictionary::Bool)
-    selectors = Set{Any}()
-    assigned = Set{Int}()
-    overrides = Dict{Int,WriteEncodingChoice}()
-    for (rawselector, encoding) in entries
-        selector = _writeencodingselector(rawselector)
-        selector in selectors && throw(ArgumentError(
-            "duplicate Parquet encoding policy selector $(repr(rawselector))"))
-        push!(selectors, selector)
-        index = _writeencodingleafindex(leaves, selector)
-        index in assigned && throw(ArgumentError(
-            "multiple Parquet encoding policy selectors assign physical leaf ordinal $(leaves[index].column_index)"))
+# One choice per leaf from the `encoding=` keyword: `nothing` (dictionary by default), one
+# encoding for every leaf, or `selector => encoding` pairs (a Pair, NamedTuple, or
+# dictionary) that override the default for the leaves they select.
+function _writeencodingchoices(leaves::Vector{SchemaNode}, encoding, dictionary::Bool)
+    default = _WriteEncodingChoice(nothing, dictionary)
+    encoding === nothing && return fill(default, length(leaves))
+    if encoding isa Union{Symbol,AbstractString,Metadata.Encoding.T}
+        # An explicit encoding takes precedence over the dictionary default.
         choice = _writeencodingchoice(encoding)
-        _validatewriteencodingchoice(leaves[index].element, choice)
-        push!(assigned, index)
-        overrides[index] = choice
+        foreach(leaf -> _validatewriteencoding(leaf.element, choice), leaves)
+        return fill(choice, length(leaves))
     end
-    default = WriteEncodingChoice(nothing, dictionary)
-    choices = WriteEncodingChoice[]
-    sizehint!(choices, length(leaves))
-    for index in eachindex(leaves)
-        push!(choices, get(overrides, index, default))
+    entries = encoding isa Pair ? (encoding,) :
+        encoding isa Union{NamedTuple,AbstractDict} ? pairs(encoding) :
+        throw(ArgumentError("encoding must be nothing, an encoding name, or " *
+            "`column => encoding` pairs as a Pair, NamedTuple, or dictionary, got " *
+            "$(typeof(encoding))"))
+    choices = fill(default, length(leaves))
+    assigned = fill(false, length(leaves))
+    for (selector, value) in entries
+        # Selectors and encodings from a dictionary are untyped: compiled per run-time type.
+        index = _barrier(_selectleaf, leaves, selector, "encoding")::Int
+        assigned[index] && throw(ArgumentError("encoding names leaf " *
+            "$(repr(join(leaves[index].path, '.'))) more than once ($(repr(selector)))"))
+        assigned[index] = true
+        choices[index] = _validatewriteencoding(leaves[index].element,
+            _barrier(_writeencodingchoice, value)::_WriteEncodingChoice)
     end
     return choices
 end
 
-function _writeencodingchoices(leaves::Vector{SchemaNode}, ::Nothing,
-    dictionary::Bool)
-    return fill(WriteEncodingChoice(nothing, dictionary), length(leaves))
-end
-
-function _writeencodingchoices(leaves::Vector{SchemaNode}, encoding::Union{
-        Symbol,AbstractString,Metadata.Encoding.T}, dictionary::Bool)
-    # An explicit encoding takes precedence over the dictionary default.
-    choice = _writeencodingchoice(encoding)
-    foreach(leaf -> _validatewriteencodingchoice(leaf.element, choice), leaves)
-    return fill(choice, length(leaves))
-end
-
-function _writeencodingchoices(leaves::Vector{SchemaNode}, encoding::Pair,
-    dictionary::Bool)
-    return _mappedwriteencodingchoices(leaves, (encoding,), dictionary)
-end
-
-function _writeencodingchoices(leaves::Vector{SchemaNode}, encoding::NamedTuple,
-    dictionary::Bool)
-    return _mappedwriteencodingchoices(leaves, pairs(encoding), dictionary)
-end
-
-function _writeencodingchoices(leaves::Vector{SchemaNode}, encoding::AbstractDict,
-    dictionary::Bool)
-    return _mappedwriteencodingchoices(leaves, pairs(encoding), dictionary)
-end
-
-function _writeencodingchoices(::Vector{SchemaNode}, encoding, ::Bool)
-    throw(ArgumentError(
-        "Parquet encoding must be nothing, a Symbol, string, Pair, NamedTuple, or AbstractDict, got $(typeof(encoding))"))
-end
-
-function _validatewriteencoding(column::Metadata.SchemaElement, encoding::Metadata.Encoding.T)
+# The encodings each physical type can be written with; returns `choice`.
+function _validatewriteencoding(column::Metadata.SchemaElement, choice::_WriteEncodingChoice)
+    encoding = choice.encoding
     physical = column.type_
-    encoding == Metadata.Encoding.PLAIN && return
+    encoding === nothing && return choice
+    encoding == Metadata.Encoding.PLAIN && return choice
     encoding == Metadata.Encoding.DELTA_BINARY_PACKED &&
-        physical in (Metadata.Type.INT32, Metadata.Type.INT64) && return
+        physical in (Metadata.Type.INT32, Metadata.Type.INT64) && return choice
     encoding in (Metadata.Encoding.DELTA_LENGTH_BYTE_ARRAY, Metadata.Encoding.DELTA_BYTE_ARRAY) &&
-        physical == Metadata.Type.BYTE_ARRAY && return
+        physical == Metadata.Type.BYTE_ARRAY && return choice
     encoding == Metadata.Encoding.DELTA_BYTE_ARRAY &&
-        physical == Metadata.Type.FIXED_LEN_BYTE_ARRAY && return
+        physical == Metadata.Type.FIXED_LEN_BYTE_ARRAY && return choice
     encoding == Metadata.Encoding.BYTE_STREAM_SPLIT &&
         physical in (Metadata.Type.INT32, Metadata.Type.INT64, Metadata.Type.FLOAT,
-            Metadata.Type.DOUBLE, Metadata.Type.FIXED_LEN_BYTE_ARRAY) && return
-    encoding == Metadata.Encoding.RLE && physical == Metadata.Type.BOOLEAN && return
+            Metadata.Type.DOUBLE, Metadata.Type.FIXED_LEN_BYTE_ARRAY) && return choice
+    encoding == Metadata.Encoding.RLE && physical == Metadata.Type.BOOLEAN && return choice
     throw(ArgumentError(
         "Parquet value encoding $encoding is not valid for column $(repr(column.name)) " *
         "with physical type $physical"))
