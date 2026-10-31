@@ -81,6 +81,18 @@ end
         decimaltestelement("bad", DMD.Type.INT64, 19, 2))
     @test_throws Parquet.FormatError Parquet._decimallogicalkind(
         decimaltestelement("bad", DMD.Type.FIXED_LEN_BYTE_ARRAY, 3, 0; width=1))
+    # A FIXED_LEN_BYTE_ARRAY(w) holds floor((8w - 1) * log10(2)) digits.
+    capacities = collect(enumerate((2, 4, 6, 9, 11, 14, 16, 18, 21, 23, 26, 28, 31, 33, 35,
+        38, 40, 43, 45, 47, 50, 52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76)))
+    append!(capacities, [(33, 79), (1000, 2407), (2^20, 2525222)])
+    for (width, capacity) in capacities
+        fixed(precision) = decimaltestelement("value", DMD.Type.FIXED_LEN_BYTE_ARRAY,
+            precision, 0; width=width)
+        @test Parquet._decimallogicalkind(fixed(capacity)) === :decimal
+        @test_throws Parquet.FormatError Parquet._decimallogicalkind(fixed(capacity + 1))
+    end
+    @test Parquet._decimallogicalkind(decimaltestelement("value",
+        DMD.Type.FIXED_LEN_BYTE_ARRAY, typemax(Int32), 0; width=typemax(Int32))) === :decimal
     @test_throws Parquet.FormatError Parquet._decimallogicalkind(
         decimaltestelement("bad", DMD.Type.BYTE_ARRAY, 0, 0))
     @test_throws Parquet.FormatError Parquet._decimallogicalkind(

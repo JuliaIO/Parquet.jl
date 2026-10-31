@@ -51,13 +51,15 @@ function _decimalparameters(element::Metadata.SchemaElement)
     return precision, something(element.scale, Int32(0))
 end
 
-function _fixeddecimalprecision(width::Integer)
-    width > 0 || return 0
-    bits = Base.checked_sub(Base.checked_mul(Int64(width), Int64(8)), Int64(1))
-    return setprecision(BigFloat, 256) do
-        return floor(Int64, BigFloat(bits) * log10(BigFloat(2)))
-    end
-end
+# floor(log10(2) * 2^90). With it, `_fixeddecimalprecision` is exact for every Int32
+# width: (8width - 1) * log10(2) is never within 1e-11 of an integer, and truncating
+# log10(2) to 90 bits moves the product by less than 2^-55.
+const _LOG10_2_Q90 = 0x0134413509f79fef311f12b3
+
+# The most decimal digits `width` bytes of two's complement hold,
+# floor((8width - 1) * log10(2)).
+_fixeddecimalprecision(width::Int32) =
+    Int64((UInt128(8 * Int64(width) - 1) * _LOG10_2_Q90) >> 90)
 
 function _validatedecimalmetadata(element::Metadata.SchemaElement,
     precision::Int32, scale::Int32)
@@ -76,9 +78,7 @@ function _validatedecimalmetadata(element::Metadata.SchemaElement,
         width = element.type_length
         width !== nothing && width > 0 || throw(FormatError(
             "fixed DECIMAL column $(repr(element.name)) has no positive width"))
-        # Behind `_barrier`: on Julia 1.15 the BigFloat arithmetic goes through code that
-        # loading CategoricalArrays invalidates, which would reach every schema.
-        capacity = _barrier(_fixeddecimalprecision, width)::Int64
+        capacity = _fixeddecimalprecision(width)
         precision <= capacity || throw(FormatError(
             "fixed DECIMAL column $(repr(element.name)) has precision $precision " *
             "above its $width-byte capacity $capacity"))
