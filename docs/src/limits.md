@@ -88,7 +88,8 @@ writer) are ignored, as are the statistics of a column whose annotation its phys
 type cannot carry. The writer bugs are binary statistics from parquet-mr before 1.8;
 from parquet-mr before 1.10 and parquet-cpp before 1.3, statistics of unsigned integers
 and of byte arrays, decimals stored as bytes among them, unless the minimum equals the
-maximum; and Polars' float statistics.
+maximum; Polars' float statistics; and Polars' null counts, which count every data
+page of a chunk as holding all of its nulls.
 
 ## Not supported
 

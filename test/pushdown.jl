@@ -438,6 +438,33 @@ end
     end
 end
 
+@testset "pushdown: Polars null counts that count every data page" begin
+    # Polars 1.43 writes a chunk's null_count as the true count times its data page count,
+    # and each page's null count in the column index as the chunk's total: 24 rows with 6
+    # nulls in 4 pages of 6 rows declare 24 nulls for the chunk and 6 for every page, so both
+    # the chunk and its last three pages look all null. Neither count may prune. polars 1.43.2
+    # wrote the fixture: `pl.DataFrame({"x": [None] * 6 + list(range(6, 24))}).write_parquet(
+    # path, data_page_size=32, statistics="full", compression="uncompressed")`.
+    bytes = read(joinpath(@__DIR__, "fixtures", "polars_nullcount.parquet"))
+    file = Parquet.File(bytes)
+    chunk = Parquet.metadata(file).row_groups[1].columns[1]
+    @test chunk.meta_data.statistics.null_count == 24
+    @test chunk.column_index_offset !== nothing
+    @test Parquet.statistics(file, :x) == [(rows=24, nulls=nothing, min=6, max=23)]
+    close(file)
+    @test isequal(Parquet.Table(bytes; filter=Parquet.col(:x) > 0).x, 6:23)
+    @test isequal(Parquet.Table(bytes; filter=!Parquet.isnull(Parquet.col(:x))).x, 6:23)
+    @test isequal(Parquet.Table(bytes; filter=Parquet.isnull(Parquet.col(:x))).x,
+        fill(missing, 6))
+    # Every page stays a candidate for a value filter.
+    @test pdparts(bytes, Parquet.col(:x) > 0) == [(1, 24)]
+    for filter in (Parquet.col(:x) > 0, Parquet.col(:x) >= 10,
+            Parquet.colin(Parquet.col(:x), (7, 20)), Parquet.isnull(Parquet.col(:x)),
+            Parquet.colcmp(==, Parquet.col(:x), 6) | Parquet.isnull(Parquet.col(:x)))
+        pdcheck(bytes; filter=filter)
+    end
+end
+
 @testset "pushdown: created_by that is not UTF-8" begin
     bytes = pdbytes((f=Float64[1, 2, 3],))
     for createdby in ("\xff", "Polars\xff", "parquet-mr version 1.\xfe")

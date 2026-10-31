@@ -909,9 +909,11 @@ function _statisticissignedcomparison(comparison::Symbol)
     return comparison in (:signed, :boolean, :decimal, :floating)
 end
 
-# Polars (whose `created_by` is "Polars", with no version) leaves every page holding a NaN
-# out of a FLOAT or DOUBLE column chunk's bounds, and marks those pages all null in the
-# column index. `created_by` may hold any bytes, so it is compared bytewise.
+# Polars (whose `created_by` is "Polars", with no version) builds a column chunk's statistics
+# from its data pages': the null count is the chunk's total times its page count, since each
+# page's count (in the column index too) is the chunk's total, and FLOAT or DOUBLE bounds
+# leave every page holding a NaN out, with those pages marked all null in the column index.
+# `created_by` may hold any bytes, so it is compared bytewise.
 function _statisticspolars(createdby::Union{Nothing,String})
     createdby === nothing && return false
     return startswith(createdby, "Polars")
@@ -1095,8 +1097,10 @@ function _statisticsfacts(schema::Schema, leafindex::Integer,
     semantics = _leafstatisticsemantics(node.element)
     order = _statisticorder(semantics, declared)
     statistics = metadata.statistics
-    nulls, nans, distinct = _validatestatisticcounts(statistics,
-        metadata.num_values, semantics.floating)
+    # Polars' counts say nothing (`_statisticspolars`).
+    nulls, nans, distinct = _statisticspolars(createdby) ?
+        (_absentcount(), _absentcount(), _absentcount()) :
+        _validatestatisticcounts(statistics, metadata.num_values, semantics.floating)
     occupancy = _statisticoccupancy(nulls, nans, metadata.num_values,
         semantics.floating)
     family = _statisticfamily(statistics)

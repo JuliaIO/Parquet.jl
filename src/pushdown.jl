@@ -763,10 +763,13 @@ function _pageranges(ctx::_PruneContext, field::_PruneField, chunk::Metadata.Col
     (nullcounts === nothing || length(nullcounts) == count) &&
         (nancounts === nothing || length(nancounts) == count) || return nothing
     optional = field.node.max_definition_level > 0
+    # Polars' page null counts and null-page flags come from the same code as its chunk
+    # null counts (see `_statisticsfacts`), so they are not used.
+    polars = _statisticspolars(ctx.plan.metadata.created_by)
     ranges = Vector{_ValueRange}(undef, count)
     for page in 1:count
         pagerows = (page == count ? rows : pages.starts[page + 1]) - pages.starts[page]
-        if optional && index.null_pages[page]
+        if optional && index.null_pages[page] && !polars
             ranges[page] = _ValueRange(nothing, nothing, true, false, false)
             continue
         end
