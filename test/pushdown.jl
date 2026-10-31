@@ -604,7 +604,7 @@ end
     corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
     for name in ("fixed_length_decimal.parquet", "fixed_length_decimal_legacy.parquet")
         path = joinpath(corpus, "data", name)
-        isfile(path) || continue
+        hastestdata(path) || continue
         all = Parquet.Table(path).value
         one = filter(value -> value < 2, all)
         @test length(one) == 1

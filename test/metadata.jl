@@ -227,9 +227,7 @@ end
 end
 
 @testset "parquet-testing corpus footers" begin
-    if !isdir(corpuspath("data"))
-        @warn "parquet-testing corpus not found; skipping corpus tests" CORPUS_DIR
-    else
+    if hastestdata(corpuspath("data"))
         files = corpusfiles("data")
         @test length(files) >= 70
         for path in vcat(files, corpusfiles("data", "aes256"), corpusfiles("data", "geospatial"),
@@ -328,9 +326,7 @@ end
 end
 
 @testset "seeded metadata mutations fail safely" begin
-    if !isfile(corpuspath("data", "alltypes_plain.parquet"))
-        @warn "parquet-testing corpus not found; skipping mutation tests" CORPUS_DIR
-    else
+    if hastestdata(corpuspath("data", "alltypes_plain.parquet"))
         file = Parquet.File(corpuspath("data", "alltypes_plain.parquet"))
         seed = copy(file.footer.bytes)
         close(file)

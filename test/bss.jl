@@ -124,9 +124,7 @@ end
 end
 
 @testset "BYTE_STREAM_SPLIT gzip corpus fixture" begin
-    if !isdir(bsscorpus())
-        @info "parquet-testing corpus is not available; skipping byte_stream_split_extended.gzip.parquet"
-    else
+    if hastestdata(bsscorpus())
         path = bsscorpus("byte_stream_split_extended.gzip.parquet")
         pairs = ((1, 2, 2), (3, 4, Float32), (5, 6, Float64), (7, 8, Int32), (9, 10, Int64), (11, 12, 5), (13, 14, 4))
         for (plaincolumn, splitcolumn, kind) in pairs
@@ -151,9 +149,7 @@ end
 end
 
 @testset "BYTE_STREAM_SPLIT zstd corpus fixture" begin
-    if !isdir(bsscorpus())
-        @info "parquet-testing corpus is not available; skipping byte_stream_split.zstd.parquet"
-    else
+    if hastestdata(bsscorpus())
         path = bsscorpus("byte_stream_split.zstd.parquet")
         for (column, T) in ((1, Float32), (2, Float64))
             data, count, md, _ = bssfixturepage(path, column)

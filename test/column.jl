@@ -1243,9 +1243,7 @@ function oracledigest(values)
 end
 
 @testset "official flat PLAIN fixtures" begin
-    if !isdir(columncorpus())
-        @warn "parquet-testing corpus not found; skipping column corpus tests" COLUMN_CORPUS
-    else
+    if hastestdata(columncorpus())
         a, meta = corpuscolumn(columncorpus("datapage_v1-uncompressed-checksum.parquet"), 1)
         b, _ = corpuscolumn(columncorpus("datapage_v1-uncompressed-checksum.parquet"), 2)
         @test a isa Vector{Int32} && length(a) == 5120 && sum(Int64, a) == 43118090240 && oracledigest(a)[1] == 454385326080
@@ -1326,9 +1324,7 @@ end
 end
 
 @testset "official V2 and encoded flat fixtures" begin
-    if !isdir(columncorpus())
-        @warn "parquet-testing corpus not found; skipping V2 column corpus tests" COLUMN_CORPUS
-    else
+    if hastestdata(columncorpus())
         gzip = Parquet.Table(columncorpus("concatenated_gzip_members.parquet"))
         @test Parquet.Tables.columns(gzip).long_col == collect(Int64, 1:513)
         close(gzip)

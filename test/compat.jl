@@ -4,7 +4,7 @@ using Tables
     # parquet-mr before 1.2.9 left the dictionary page header out of the chunk size.
     path = joinpath(get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing")),
         "data", "nation.dict-malformed.parquet")
-    if isfile(path)
+    if hastestdata(path)
         table = Parquet.Table(path)
         @test Tables.rowcount(table) == 25
         @test table.nation_key[1:5] == 0:4
@@ -12,8 +12,6 @@ using Tables
         @test String(collect(table.name[2])) == "ARGENTINA"
         @test startswith(String(collect(table.comment_col[1])),
             " haggle. carefully final deposits detect")
-    else
-        @warn "parquet-testing corpus not found; skipping PARQUET-816"
     end
 end
 

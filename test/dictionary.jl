@@ -238,9 +238,7 @@ end
 end
 
 @testset "official dictionary fixtures" begin
-    if !isdir(columncorpus())
-        @warn "parquet-testing corpus not found; skipping dictionary corpus tests" COLUMN_CORPUS
-    else
+    if hastestdata(columncorpus())
         longs, _ = corpuscolumn(columncorpus("plain-dict-uncompressed-checksum.parquet"), 1)
         binary, _ = corpuscolumn(columncorpus("plain-dict-uncompressed-checksum.parquet"), 2)
         expected = collect(codeunits("a655fd0e-9949-4059-bcae-fd6a002a4652"))

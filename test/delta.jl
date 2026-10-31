@@ -391,9 +391,7 @@ end
 end
 
 @testset "delta encodings corpus fixtures" begin
-    if !isdir(deltacorpus())
-        @warn "parquet-testing corpus not found; skipping delta fixture tests" DELTA_CORPUS
-    else
+    if hastestdata(deltacorpus())
         for (name, identical) in (("delta_binary_packed.parquet", false), ("delta_encoding_required_column.parquet", true),
                 ("delta_encoding_optional_column.parquet", true), ("delta_byte_array.parquet", false))
             path = deltacorpus(name)
@@ -429,9 +427,7 @@ end
 end
 
 @testset "DELTA_LENGTH_BYTE_ARRAY zstd corpus fixture" begin
-    if !isdir(deltacorpus())
-        @info "parquet-testing corpus is not available; skipping delta_length_byte_array.parquet"
-    else
+    if hastestdata(deltacorpus())
         path = deltacorpus("delta_length_byte_array.parquet")
         compressed, count, type, name, md, header = fixturepage(path, 1)
         v2 = header.data_page_header_v2

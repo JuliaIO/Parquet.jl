@@ -120,7 +120,7 @@ end
 
 @testset "whole-table nested Apache corpus" begin
     datadir = joinpath(NESTED_TABLE_CORPUS, "data")
-    if isdir(datadir)
+    if hastestdata(datadir)
         @test all(name -> isfile(ntfixture(name)), NESTED_TABLE_FIXTURES)
 
         lists = ntreadroot(ntfixture("list_columns.parquet"))
@@ -258,14 +258,12 @@ end
         @test structs[1][:CVA_2016][:max] == 35195000
         @test structs[1][:BIA_3][:count] == 0
         @test structs[1][:count][:sum] == 495
-    else
-        @info "parquet-testing corpus not found; skipping whole-table nested fixtures" corpus=NESTED_TABLE_CORPUS
     end
 end
 
 @testset "whole-table nested row-group concatenation" begin
     fixture = ntfixture("list_columns.parquet")
-    if isfile(fixture)
+    if hastestdata(fixture)
         bytes, metadata, delta = ntduplicaterowgroup(fixture)
         @test metadata.num_rows == 6
         @test length(metadata.row_groups) == 2
@@ -289,14 +287,12 @@ end
         @test isequal([ntsemantic(result.root[row][:int64_list])
             for row in 1:6],
             Any[[1, 2, 3], [missing, 1], [4], [1, 2, 3], [missing, 1], [4]])
-    else
-        @info "list_columns fixture not found; skipping nested row-group concatenation" corpus=NESTED_TABLE_CORPUS
     end
 end
 
 @testset "legacy zero footer row-count sentinel" begin
     fixture = ntfixture("repeated_no_annotation.parquet")
-    if isfile(fixture)
+    if hastestdata(fixture)
         result = ntreadroot(fixture)
         @test result.metadata.num_rows == 0
         @test [group.num_rows for group in result.metadata.row_groups] == [6]
@@ -310,14 +306,12 @@ end
             result.root[6][:phoneNumbers][:phone]] ==
             Int64[1111111111, 2222222222, 3333333333]
         @test result.root[6][:phoneNumbers][:phone][2][:kind] === missing
-    else
-        @info "legacy sentinel fixture not found; skipping nested row-count test" corpus=NESTED_TABLE_CORPUS
     end
 end
 
 @testset "whole-table nested reads respect the byte cap" begin
     fixture = ntfixture("list_columns.parquet")
-    if isfile(fixture)
+    if hastestdata(fixture)
         file = Parquet.File(fixture)
         try
             plan = file.plan
@@ -337,15 +331,13 @@ end
         finally
             close(file)
         end
-    else
-        @info "list_columns fixture not found; skipping nested byte-cap test" corpus=NESTED_TABLE_CORPUS
     end
 end
 
 @testset "nested reads are the same for any ntasks" begin
     for name in NESTED_TABLE_FIXTURES
         fixture = ntfixture(name)
-        isfile(fixture) || continue
+        hastestdata(fixture) || continue
         bytes, _, _ = ntduplicaterowgroup(fixture)
         one = ntreadroot(bytes; ntasks=1).root
         for ntasks in (2, 3, 8)
@@ -359,7 +351,7 @@ end
 @testset "nested corpus fixtures write back as read" begin
     for name in NESTED_TABLE_FIXTURES
         fixture = ntfixture(name)
-        isfile(fixture) || continue
+        hastestdata(fixture) || continue
         table = Parquet.Table(fixture)
         columns = Parquet.Tables.columns(table)
         # The table itself (its stored schema) and plain vectors of its rows (a copy).
@@ -377,7 +369,7 @@ end
 
 @testset "nested chunks hold their row group's rows" begin
     fixture = ntfixture("list_columns.parquet")
-    if isfile(fixture)
+    if hastestdata(fixture)
         bytes, metadata, _ = ntduplicaterowgroup(fixture)
         # Move one row from the second row group's count to the first: the file total is
         # unchanged, but each chunk now disagrees with its row group.

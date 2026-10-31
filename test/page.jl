@@ -473,9 +473,7 @@ function corpuspages(path::String, column::Int)
 end
 
 @testset "official checksum fixtures" begin
-    if !isdir(pagecorpus())
-        @warn "parquet-testing corpus not found; skipping page corpus tests" PAGE_CORPUS
-    else
+    if hastestdata(pagecorpus())
         for column in 1:2
             pages = corpuspages(pagecorpus("datapage_v1-uncompressed-checksum.parquet"), column)
             @test length(pages) == 2 && all(page -> page isa Tuple, pages)

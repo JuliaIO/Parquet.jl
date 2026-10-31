@@ -318,9 +318,7 @@ end
 end
 
 @testset "official corpus codec fixtures" begin
-    if !isdir(codeccorpus())
-        @warn "parquet-testing corpus not found; skipping codec corpus tests" CODEC_CORPUS
-    else
+    if hastestdata(codeccorpus())
         # SNAPPY: the compressed checksum fixture must decompress to its uncompressed twin, page by page
         snappy = [codeccorpuspages(codeccorpus("datapage_v1-snappy-compressed-checksum.parquet"), column) for column in 1:2]
         plain = [codeccorpuspages(codeccorpus("datapage_v1-uncompressed-checksum.parquet"), column) for column in 1:2]

@@ -172,9 +172,7 @@ end
 @testset "official corpus schemas" begin
     corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
     datadir = joinpath(corpus, "data")
-    if !isdir(datadir)
-        @warn "parquet-testing corpus not found; skipping schema corpus tests" corpus
-    else
+    if hastestdata(datadir)
         count = 0
         for name in sort(readdir(datadir))
             endswith(name, ".parquet") || continue

@@ -6,9 +6,7 @@ import Dates, Tables
     corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
     data = joinpath(corpus, "data")
     fixture = joinpath(data, "int32_decimal.parquet")
-    if !isfile(fixture)
-        @info "parquet-testing corpus not found; skipping logical fixtures" corpus
-    else
+    if hastestdata(fixture)
         expecteddecimal = Parquet.DataDecimals.Decimal64{2}[
             Parquet.DataDecimals.Decimal64{2}(index) for index in 1:24
         ]
@@ -102,7 +100,7 @@ end
 
     corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
     data = joinpath(corpus, "data")
-    if isfile(joinpath(data, "int96_timestamp_order.parquet"))
+    if hastestdata(joinpath(data, "int96_timestamp_order.parquet"))
         # Expected ticks are pyarrow 25's nanosecond timestamps for the same files.
         for (name, column, expected) in (
                 ("int96_timestamp_order.parquet", :ts,
@@ -160,7 +158,5 @@ end
         close(rewrite)
         close(table)
         @test_throws ArgumentError Parquet.Table(spark; int96=Dates.Second)
-    else
-        @info "parquet-testing corpus not found; skipping INT96 fixtures" corpus
     end
 end

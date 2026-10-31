@@ -10,6 +10,17 @@ function pqstamp(ticks::Integer, unit::Symbol, adjusted::Bool)
     return adjusted ? Parquet.Durations.ZonedTimestamp{P,:UTC}(local_, Dates.UTC) : local_
 end
 
+# Whether the test data at `path` (a corpus file or directory) exists. Missing data fails
+# the run on CI, so a corpus pin bump that renames a file cannot drop tests unnoticed;
+# elsewhere it warns and records a skipped test.
+function hastestdata(path::AbstractString)
+    ispath(path) && return true
+    get(ENV, "CI", "") == "true" && error("test data is missing: $path")
+    @warn "test data is missing; skipping the tests that need it" path
+    @test_skip ispath(path)
+    return false
+end
+
 include("api.jl")
 include("invalidations.jl")
 include("limits.jl")

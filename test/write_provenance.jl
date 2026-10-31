@@ -312,7 +312,7 @@ end
 
 @testset "schema-bearing writer selectors" begin
     path = wpfixture("list_columns.parquet")
-    if isfile(path)
+    if hastestdata(path)
         table = Parquet.Table(path)
         expected = Parquet._tablemetadata(table).schema
         policies = (
@@ -335,8 +335,6 @@ end
         finally
             close(ambiguous)
         end
-    else
-        @info "skipping provenance selector corpus tests" root=WRITE_PROVENANCE_CORPUS
     end
 end
 
@@ -356,7 +354,7 @@ end
         "incorrect_map_schema.parquet",
         "nested_structs.rust.parquet",
     )
-    if all(name -> isfile(wpfixture(name)), fixtures)
+    if all(name -> hastestdata(wpfixture(name)), fixtures)
         for name in fixtures
             table = Parquet.Table(wpfixture(name))
             try
@@ -374,8 +372,6 @@ end
                 close(table)
             end
         end
-    else
-        @info "skipping provenance layout corpus tests" root=WRITE_PROVENANCE_CORPUS
     end
 end
 

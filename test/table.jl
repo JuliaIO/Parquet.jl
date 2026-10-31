@@ -175,9 +175,9 @@ end
 @testset "encrypted files are refused as unsupported" begin
     datadir = joinpath(get(ENV, "PARQUET_TESTING_DIR",
         joinpath(@__DIR__, "parquet-testing")), "data")
-    files = isdir(datadir) ? filter(f -> endswith(f, ".parquet.encrypted"),
+    files = hastestdata(datadir) ? filter(f -> endswith(f, ".parquet.encrypted"),
         readdir(datadir)) : String[]
-    isempty(files) && @info "parquet-testing corpus not found; skipping encrypted files"
+    isdir(datadir) && @test !isempty(files)
     for file in files
         error = try
             Parquet.Table(joinpath(datadir, file))
@@ -218,7 +218,7 @@ end
 @testset "Apache optional LIST fixture" begin
     corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
     fixture = joinpath(corpus, "data", "list_columns.parquet")
-    if isfile(fixture)
+    if hastestdata(fixture)
         table = Parquet.Table(fixture)
         expectedintegers = Union{Missing,Vector{Union{Missing,Int64}}}[
             Union{Missing,Int64}[1, 2, 3],
@@ -233,8 +233,6 @@ end
         @test isequal(Parquet.Tables.columns(table).int64_list, expectedintegers)
         @test isequal(Parquet.Tables.columns(table).utf8_list, expectedstrings)
         close(table)
-    else
-        @info "parquet-testing corpus not found; skipping LIST Tables fixture" corpus
     end
 end
 
@@ -607,7 +605,7 @@ end
     corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
     fixture = joinpath(corpus, "data", "datapage_v1-uncompressed-checksum.parquet")
     corrupt = joinpath(corpus, "data", "datapage_v1-corrupt-checksum.parquet")
-    if isfile(fixture)
+    if hastestdata(fixture)
         table = Parquet.Table(fixture)
         columns = Tables.columntable(table)
         @test keys(columns) == (:a, :b)
@@ -623,7 +621,7 @@ end
         @test_throws Parquet.FormatError Parquet.Table(corrupt; checksum=true,
             filter=Parquet.col(:a) > 0)
         encrypted = joinpath(corpus, "data", "encrypt_columns_plaintext_footer.parquet.encrypted")
-        if isfile(encrypted)
+        if hastestdata(encrypted)
             error = try
                 Parquet.Table(encrypted)
             catch err
@@ -632,8 +630,6 @@ end
             @test error isa Parquet.UnsupportedFeatureError
             @test occursin("plaintext footer", sprint(showerror, error))
         end
-    else
-        @info "parquet-testing corpus not found; skipping Tables corpus facade" corpus
     end
 end
 
