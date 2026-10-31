@@ -254,9 +254,7 @@ function wrarrowmetadata(bytes::Vector{UInt8})
     metadata = wrmetadata(bytes)
     text = only(entry.value for entry in metadata.key_value_metadata
         if entry.key == "ARROW:schema")
-    raw = Parquet.Base64.base64decode(text)
-    message = Parquet._FBTable(raw, Parquet._fbtarget(raw, 8))
-    schema = Parquet._fbsubtable(message, 2)
+    schema = Parquet._arrowschematable(text, Parquet.Limits())
     pairs(table, slot) = [Parquet._fbstring(entry, 0) => Parquet._fbstring(entry, 1)
         for entry in Parquet._fbtables(table, slot, Parquet.Limits())]
     fields = Dict(Parquet._fbstring(field, 0) => pairs(field, 6)

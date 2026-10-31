@@ -23,6 +23,35 @@ end
 
 zoned(P, ticks) = DS.ZonedTimestamp{P,:UTC}(DS.Timestamp{P}(Dates.UTInstant(P(ticks))), Dates.UTC)
 
+# An ARROW:schema of `depth` nested fields in which each field lists the next one
+# `fanout` times and every field's name is the one string `name`: a message of a few
+# hundred bytes whose offsets, followed one by one, reach fanout^depth fields.
+function repeatedoffsetschema(depth, fanout, name)
+    b = UInt8[]
+    put(x) = (append!(b, reinterpret(UInt8, [htol(x)])); length(b) - sizeof(x))
+    point(at, to) = (b[(at + 1):(at + 4)] = reinterpret(UInt8, [htol(UInt32(to - at))]))
+    table(vtable) = put(Int32(length(b) - vtable))
+    root = put(UInt32(0))
+    # Vtables: Message {header_type, header}, Schema {fields}, Field {name, children}.
+    vmessage = length(b); foreach(put, UInt16[10, 12, 0, 4, 8])
+    point(root, table(vmessage)); put(UInt32(1)); header = put(UInt32(0))
+    vschema = length(b); foreach(put, UInt16[8, 8, 0, 4])
+    point(header, table(vschema)); fields = put(UInt32(0))
+    vfield = length(b); foreach(put, UInt16[16, 12, 4, 0, 0, 0, 0, 8])
+    point(fields, put(UInt32(1))); slots = [put(UInt32(0))]
+    names = Int[]
+    for level in 1:depth
+        field = table(vfield); push!(names, put(UInt32(0))); children = put(UInt32(0))
+        foreach(slot -> point(slot, field), slots)
+        count = level < depth ? fanout : 0
+        point(children, put(UInt32(count))); slots = [put(UInt32(0)) for _ in 1:count]
+    end
+    text = put(UInt32(sizeof(name))); append!(b, codeunits(name)); push!(b, 0x00)
+    foreach(slot -> point(slot, text), names)
+    return Parquet.Base64.base64encode(vcat(reinterpret(UInt8, htol.(UInt32[0xffffffff,
+        length(b)])), b))
+end
+
 @testset "ARROW:schema decoding" begin
     fields = Parquet._decodearrowschema(ARROW_SCHEMA_PYARROW, Parquet.Limits())
     @test [field.name for field in fields] == ["ts_ny", "ts_off", "ts_utc", "ts_naive",
@@ -48,6 +77,22 @@ zoned(P, ticks) = DS.ZonedTimestamp{P,:UTC}(DS.Timestamp{P}(Dates.UTInstant(P(ti
     text = Parquet._arrowschema(schema; hints=Dict{Vector{String},Any}(["ts"] => "Bad\0Zone"))
     table = Parquet.Table(witharrowschema(bytes, text))
     @test only(table.ts) == zoned(Microsecond, 5)
+end
+
+@testset "ARROW:schema offsets that repeat" begin
+    # Shared tables (2^18 fields) and a shared 100 KB string (1,001 copies) stop decoding
+    # once they cost twice the message; the file opens without the ARROW:schema.
+    bytes = Parquet._encodefile((x=[1, 2, 3],))
+    for (depth, fanout, name) in ((18, 2, ""), (2, 1000, "x"^100_000))
+        text = repeatedoffsetschema(depth, fanout, name)
+        @test_throws Parquet.FormatError Parquet._decodearrowschema(text, Parquet.Limits())
+        file = witharrowschema(bytes, text)
+        Parquet.File(file)
+        @test (@allocated Parquet.File(file)) < 16 * 2^20
+        @test Parquet.Table(file).x == [1, 2, 3]
+    end
+    fields = Parquet._decodearrowschema(repeatedoffsetschema(3, 2, "f"), Parquet.Limits())
+    @test only(fields).name == "f" && length(only(fields).children) == 2
 end
 
 @testset "ARROW:schema read types" begin

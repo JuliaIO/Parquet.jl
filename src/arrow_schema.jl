@@ -44,20 +44,30 @@ function _fbload(::Type{T}, bytes::Vector{UInt8}, position::Int) where {T}
     return GC.@preserve bytes ltoh(unsafe_load(Ptr{T}(pointer(bytes, position + 1))))
 end
 
-# A FlatBuffers table at zero-based `position`, with its vtable.
+# A FlatBuffers table at zero-based `position`, with its vtable. Offsets may point at one
+# table or string many times, so a decode charges each table and string it reads to
+# `budget` (`_fbcharge!`), which `_arrowschematable` sizes from the message.
 struct _FBTable
     bytes::Vector{UInt8}
     position::Int
     vtable::Int
     vsize::Int
+    budget::Base.RefValue{Int}
 end
 
-function _FBTable(bytes::Vector{UInt8}, position::Int)
+function _fbcharge!(budget::Base.RefValue{Int}, count::Int)
+    (budget[] -= count) >= 0 || _arrowschemaerror("its offsets repeat tables or strings")
+    return
+end
+
+function _FBTable(bytes::Vector{UInt8}, position::Int, budget::Base.RefValue{Int})
+    # A table takes at least 8 bytes: its vtable offset and an offset that points to it.
+    _fbcharge!(budget, 8)
     vtable = position - Int(_fbload(Int32, bytes, position))
     vsize = Int(_fbload(UInt16, bytes, vtable))
     vsize >= 4 && iseven(vsize) || _arrowschemaerror("a table has a malformed vtable")
     _fbcheck(bytes, vtable, vsize)
-    return _FBTable(bytes, position, vtable, vsize)
+    return _FBTable(bytes, position, vtable, vsize, budget)
 end
 
 # Position of field `slot` (zero-based), or -1 when absent.
@@ -82,13 +92,14 @@ function _fbstring(table::_FBTable, slot::Int)
     start = _fbtarget(table.bytes, position)
     count = Int(_fbload(UInt32, table.bytes, start))
     _fbcheck(table.bytes, start + 4, count)
+    _fbcharge!(table.budget, count)
     return String(table.bytes[(start + 5):(start + 4 + count)])
 end
 
 function _fbsubtable(table::_FBTable, slot::Int)
     position = _fbfield(table, slot)
     position < 0 && return nothing
-    return _FBTable(table.bytes, _fbtarget(table.bytes, position))
+    return _FBTable(table.bytes, _fbtarget(table.bytes, position), table.budget)
 end
 
 # The tables of the vector field `slot`.
@@ -99,8 +110,8 @@ function _fbtables(table::_FBTable, slot::Int, limits::Limits)
     count = Int(_fbload(UInt32, table.bytes, start))
     _fbcheck(table.bytes, start + 4, 4count)
     _checklimit(:container_elements, count, limits.max_container_elements)
-    return _FBTable[_FBTable(table.bytes, _fbtarget(table.bytes, start + 4 + 4index))
-        for index in 0:(count - 1)]
+    return _FBTable[_FBTable(table.bytes, _fbtarget(table.bytes, start + 4 + 4index),
+        table.budget) for index in 0:(count - 1)]
 end
 
 function _arrowkeyvalues(table::_FBTable, slot::Int, limits::Limits)
@@ -169,7 +180,9 @@ function _arrowschematable(text::AbstractString, limits::Limits)
     length = Int(_fbload(Int32, bytes, position))
     position += 4
     _fbcheck(bytes, position, length)
-    message = _FBTable(bytes, _fbtarget(bytes, position))
+    # Unless offsets repeat, a decode charges less than the message's size; twice it
+    # leaves room for writers that share strings.
+    message = _FBTable(bytes, _fbtarget(bytes, position), Ref(2 * sizeof(bytes)))
     _fbscalar(message, 1, UInt8, 0x00) == _ARROW_SCHEMA_HEADER ||
         _arrowschemaerror("the message is not a schema")
     schema = _fbsubtable(message, 2)
