@@ -170,14 +170,15 @@ of its ARROW:schema (the footer's entry wins where both have a key),
 `DataAPI.colmetadata(table, :price)` a column's (from the file's ARROW:schema, as
 pyarrow and Polars store it, or from its column chunks), and [`Parquet.metadata`](@ref)
 the raw footer: schema, row groups, encodings, statistics. A rewrite keeps both.
-[`Parquet.statistics`](@ref) decodes one column's statistics in each row group.
+[`Parquet.statistics`](@ref) decodes one column's statistics in each row group. Both also
+take a path or another source, which they open and close again.
 
 ```@example reading
 Parquet.metadata(table)
 ```
 
 ```@example reading
-Parquet.statistics(Parquet.File(path), :fare)
+Parquet.statistics(path, :fare)
 ```
 
 ## Sources

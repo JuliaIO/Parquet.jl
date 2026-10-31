@@ -1123,14 +1123,16 @@ end
 """
     Parquet.metadata(x) -> Parquet.Metadata.FileMetaData
 
-The footer metadata of a [`Parquet.File`](@ref) or of the file a [`Parquet.Table`](@ref)
-was read from (restricted to the columns read): schema, row groups, column chunk
-encodings and statistics, and key-value metadata. It displays as a summary; its fields
-are the Thrift structures of the format. [`Parquet.statistics`](@ref) decodes a
-column's statistics.
+The footer metadata of a [`Parquet.File`](@ref), of the file a [`Parquet.Table`](@ref)
+was read from (restricted to the columns read), or of a source `Parquet.File` opens (a
+path, byte vector, `IO`, or [`Parquet.AbstractSource`](@ref)), which is opened and closed
+again: schema, row groups, column chunk encodings and statistics, and key-value metadata.
+It displays as a summary; its fields are the Thrift structures of the format.
+[`Parquet.statistics`](@ref) decodes a column's statistics.
 """
 metadata(file::File) = file.metadata
 metadata(table::Table) = _tablemetadata(table)
+metadata(source) = File(metadata, source)
 
 function Base.show(io::IO, ::MIME"text/plain", metadata::Metadata.FileMetaData)
     groups = something(metadata.row_groups, Metadata.RowGroup[])
@@ -1158,15 +1160,16 @@ function Base.show(io::IO, ::MIME"text/plain", metadata::Metadata.FileMetaData)
 end
 
 """
-    Parquet.statistics(file::Parquet.File, column) -> Vector
+    Parquet.statistics(source, column) -> Vector
 
-The statistics of a flat column of `file` (its name or its index among the columns the
-file reads) in each row group, as `(rows, nulls, min, max)` named tuples. `min` and `max`
-have the column's element type; a statistic the file leaves out, or one that does not
-hold (see [Statistics](@ref)), is `nothing`.
+The statistics of a flat column of `source` (its name or its index among the columns the
+file reads) in each row group, as `(rows, nulls, min, max)` named tuples. `source` is a
+[`Parquet.File`](@ref) or a source `Parquet.File` opens, which is opened and closed
+again. `min` and `max` have the column's element type; a statistic the file leaves out,
+or one that does not hold (see [Statistics](@ref)), is `nothing`.
 
 ```julia
-stats = Parquet.statistics(Parquet.File("trips.parquet"), :fare)
+stats = Parquet.statistics("trips.parquet", :fare)
 stats[1].max  # the largest fare in the first row group
 ```
 """
@@ -1199,6 +1202,9 @@ function statistics(file::File, column::Union{Symbol,AbstractString,Integer})
             max=bound(facts.upper))
     end
 end
+
+statistics(source, column::Union{Symbol,AbstractString,Integer}) =
+    File(file -> statistics(file, column), source)
 
 # Parquet's key-value metadata as DataAPI metadata (style `:default`).
 DataAPI.metadatasupport(::Type{<:Union{File,Table}}) = (read=true, write=false)

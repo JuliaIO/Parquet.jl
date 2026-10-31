@@ -147,6 +147,6 @@ digits.
 io = IOBuffer()
 Parquet.write(io, (level=Parquet.LogicalColumn(["low", "high"], :enum),
     at=Parquet.LogicalColumn([Time(9), Time(17)], :time; unit=:millis, adjusted=false)))
-md = Parquet.metadata(Parquet.File(take!(io)))
+md = Parquet.metadata(take!(io))
 [(element.name, element.converted_type) for element in md.schema[2:end]]
 ```

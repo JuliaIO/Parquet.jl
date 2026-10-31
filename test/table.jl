@@ -1056,6 +1056,15 @@ end
     @test_throws ArgumentError Parquet.statistics(file, :nope)
     @test_throws ArgumentError Parquet.statistics(file, 5)
     close(file)
+    # A path or another source is opened and closed for the call.
+    path = tempname() * ".parquet"
+    write(path, bytes)
+    @test Parquet.statistics(path, :id) == Parquet.statistics(bytes, 1) ==
+        [(rows=2, nulls=0, min=1, max=2), (rows=2, nulls=0, min=3, max=4)]
+    @test Parquet.statistics(IOBuffer(bytes), "name")[2] == (rows=2, nulls=1, min="d", max="d")
+    @test Parquet.metadata(path).num_rows == Parquet.metadata(IOBuffer(bytes)).num_rows == 4
+    @test_throws "not a column" Parquet.statistics(path, :nope)
+    rm(path)
     bare = Parquet.File(take!(Parquet.write(IOBuffer(), source; statistics=false)))
     @test Parquet.statistics(bare, :id) == [(rows=4, nulls=nothing, min=nothing, max=nothing)]
     close(bare)
