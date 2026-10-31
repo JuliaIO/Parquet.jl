@@ -87,22 +87,25 @@ unless the table says otherwise.
 | `Bool`, `Int8`-`Int64`, `UInt8`-`UInt64`, `Float16`, `Float32`, `Float64` | BOOLEAN, INT32/INT64 (with an INT annotation below 32 bits and for unsigned types), FLOAT16, FLOAT, DOUBLE | the same type |
 | `AbstractString`, `Symbol`, `Char`, `@enum` values (their names) | STRING | `DataStrings.DataString` |
 | `Vector{UInt8}`, `DataStrings.DataBytes` | BYTE_ARRAY | `DataStrings.DataBytes` |
-| `NTuple{N,UInt8}` | FIXED_LEN_BYTE_ARRAY(N) | `NTuple{N,UInt8}` |
+| `NTuple{N,UInt8}` | FIXED_LEN_BYTE_ARRAY(N) | `NTuple{N,UInt8}`; `DataStrings.DataBytes` when N > 256 |
 | `Int128`, `UInt128` | FIXED_LEN_BYTE_ARRAY(16), little-endian; the ARROW:schema calls it `JuliaLang.Int128` or `JuliaLang.UInt128`, as Arrow.jl does | the same type |
 | `UUID` | UUID | `UUID` |
 | `Date`, `Time` | DATE, TIME(NANOS) | `Date`, `Time` |
 | `DateTime` | TIMESTAMP(MILLIS) | `Durations.Timestamp{Millisecond}` |
-| `Durations.Timestamp{P}` | TIMESTAMP in unit `P` (`Second` as milliseconds) | `Durations.Timestamp{P}` |
-| `Durations.ZonedTimestamp{P,Z}` | TIMESTAMP adjusted to UTC; the zone goes in the ARROW:schema | `Durations.ZonedTimestamp{P,Z}` |
+| `Durations.Timestamp{P}` | TIMESTAMP in unit `P` (`Second` as milliseconds) | `Durations.Timestamp{P}`; `Millisecond` for `Second` |
+| `Durations.ZonedTimestamp{P,Z}` | TIMESTAMP in unit `P` (`Second` as milliseconds) adjusted to UTC; the zone goes in the ARROW:schema | `Durations.ZonedTimestamp{P,Z}`; `Millisecond` for `Second` |
 | `TimeZones.ZonedDateTime` (with TimeZones loaded), one zone per column | TIMESTAMP(MILLIS) adjusted to UTC; the zone goes in the ARROW:schema | `Durations.ZonedTimestamp{Millisecond,Z}` |
 | `Nanosecond`-`Second`; `Minute`-`Week` | INT64 count of the unit; of seconds | the same type; `Second` |
 | `Month`, `Year`, `Durations.Duration` | INTERVAL | `Durations.Duration` |
-| `DataDecimals.Decimal{P,S}` | DECIMAL(P,S) on INT32, INT64, or FIXED_LEN_BYTE_ARRAY | the same type |
+| `DataDecimals.Decimal{P,S,T}` | DECIMAL(P,S) on INT32, INT64, or FIXED_LEN_BYTE_ARRAY | `DataDecimals.Decimal{P,S}`, in the default storage integer for `P` |
 | `PooledArray`, `CategoricalArray` values | the type of the pool's values, dictionary encoded from the pool | plain values |
 | `AbstractVector`, `NTuple` | LIST | `AbstractVector` rows |
 | `NamedTuple` | group | `NamedTuple` rows |
 | `AbstractDict`, `AbstractVector{<:Pair}` | MAP | [`Parquet.MapValue`](@ref) rows (read-only `AbstractDict`s in entry order) |
 | `Missing` only | a null column | `Missing` |
+
+Parquet's TIMESTAMP has no unit of seconds, so `Second` timestamps are stored in
+milliseconds and read back as `Millisecond` ones, as pyarrow does with `timestamp[s]`.
 
 STRING and ENUM values must be valid UTF-8: a string that is not fails the write with an
 error naming its column and row. Write binary data as `Vector{UInt8}` values instead.
@@ -127,6 +130,12 @@ time component is a whole number of milliseconds, and each component fits UInt32
 is not written (the format deprecates it): rewriting a `Parquet.Table` that has an INT96
 column stores it as an INT64 TIMESTAMP, not adjusted to UTC, in the unit the table was
 read with (nanoseconds, or the `int96` resolution).
+
+Other readers do not read every column this package writes. pyarrow 25.0.1 refuses a
+file with a DECIMAL wider than 76 digits ([`Parquet.Decimal`](@ref)), and Polars 1.43.2
+one wider than 38. DuckDB 1.5.5 reads a DECIMAL wider than 38 digits as a DOUBLE, which
+keeps about 16 digits and is wrong unless the column's byte width is a multiple of 8
+(most are not). DuckDB 1.5.5 also refuses a file with a BSON column.
 
 ## Rewriting a table
 

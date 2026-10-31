@@ -4,7 +4,8 @@
 The exact decimal `unscaled * 10^(-scale)`, with a `BigInt` coefficient: the values of a
 DECIMAL column wider than 76 digits, which `DataDecimals.Decimal` cannot hold. A column
 of them writes as DECIMAL with the precision and scale its values need;
-[`Parquet.LogicalColumn`](@ref) sets them explicitly.
+[`Parquet.LogicalColumn`](@ref) sets them explicitly. pyarrow 25.0.1 and Polars 1.43.2
+cannot read such a column, and DuckDB 1.5.5 cannot read it exactly ([Type mapping](@ref)).
 """
 struct Decimal
     unscaled::BigInt
