@@ -206,6 +206,7 @@ Base.empty!(row::MapValue) = _readonly(row)
 
 Base.size(row::ListValue) = (row.last - row.first + 1,)
 Base.length(row::MapValue) = row.last - row.first + 1
+Base.isempty(row::MapValue) = row.last < row.first
 Base.size(row::StructValue) = (length(row.names),)
 Base.size(column::Union{ListVector,MapVector}) = (length(column.offsets) - 1,)
 Base.size(column::StructVector) = (column.length,)

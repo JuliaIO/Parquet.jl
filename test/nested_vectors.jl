@@ -83,6 +83,9 @@ end
     @test Dict(row) == copy(row) == Dict("a" => 3, "b" => 2)
     @test column[2] === missing
     @test isempty(column[3]) && column[3] == Dict{String,Int}()
+    @test !isempty(row) && length(column[3]) == 0
+    isempty(row)
+    @test @allocated(isempty(row)) == 0
     keyonly = Parquet.MapVector([0, 2], Int32[1, 2])
     @test isequal(collect(keyonly[1]), [Int32(1) => missing, Int32(2) => missing])
     @test keyonly[1][2] === missing &&
