@@ -15,7 +15,6 @@ struct _NestedWriteLeafShape <: _NestedWriteShape
     value_type::Type
     optional::Bool
     explicit::Union{Nothing,_ScalarLogicalColumnSpec}
-    fixed_width::Union{Nothing,Int32}
     aggregate::_NestedWriteLeafAggregate
 end
 
@@ -92,14 +91,13 @@ function _nestedwriteisscalar(value_type::Type)
 end
 
 function _nestedwriteleafshape(name::String, value_type::Type, optional::Bool;
-        explicit=nothing, fixed_width=nothing)
+        explicit=nothing)
     aggregate = _NestedWriteLeafAggregate(nothing, Int32(1))
     if value_type <: DataDecimals.Decimal
         aggregate.scale = Int32(DataDecimals.scale(value_type))
         aggregate.precision = Int32(precision(value_type))
     end
-    return _NestedWriteLeafShape(name, value_type, optional, explicit,
-        fixed_width, aggregate)
+    return _NestedWriteLeafShape(name, value_type, optional, explicit, aggregate)
 end
 
 function _nestedwritecheckconcrete(value_type::Type, label::AbstractString)
@@ -151,7 +149,7 @@ end
 
 Return the writer shape for a field of declared type `declared`. `source` is the vector
 that holds the field's values when it is a package vector (`StructVector`, `ListVector`,
-`MapVector`, `LogicalColumn`, `FixedByteArrayVector`), whose layout then decides the shape;
+`MapVector`, `LogicalColumn`), whose layout then decides the shape;
 otherwise `nothing`. `path` names the field in error messages. With `nullable=true` every
 field is optional except map keys.
 """
@@ -167,11 +165,6 @@ Base.@nospecializeinfer function _nestedwriteshape(name::String, declared::Type,
             "Parquet MAP key types cannot include Missing"))
         return _nestedwriteleafshape(name, value_type, optional;
             explicit=source.spec)
-    elseif source isa FixedByteArrayVector
-        source.width > 0 || throw(ArgumentError(
-            "fixed byte-array width must be positive"))
-        return _nestedwriteleafshape(name, value_type, optional;
-            fixed_width=source.width)
     elseif source isa StructVector
         types = Type[_eltypeof(child) for child in source.children]
         return _nestedwritestructshape(name, value_type, optional,
@@ -407,9 +400,6 @@ function _nestedwriteleafelement(shape::_NestedWriteLeafShape,
     value_type === Missing && return _logicalwriteelement(shape.name,
         Metadata.Type.INT32, true;
         logical=Metadata.LogicalType(UNKNOWN=Metadata.NullType()))
-    shape.fixed_width === nothing || return _logicalwriteelement(shape.name,
-        Metadata.Type.FIXED_LEN_BYTE_ARRAY, shape.optional;
-        width=shape.fixed_width)
     map = _writemap(value_type)
     map === nothing || return _writeelement(map, shape.name, shape.optional)
     value_type <: Union{Decimal,DataDecimals.AbstractDecimal} &&

@@ -133,8 +133,6 @@ function _flatelement(name::String, values::AbstractVector, optional::Bool,
         limits::Limits)
     values isa LogicalColumn &&
         return _logicalcolumnwriteelement(name, values.spec, optional, limits)
-    values isa FixedByteArrayVector && return _logicalwriteelement(name,
-        Metadata.Type.FIXED_LEN_BYTE_ARRAY, optional; width=values.width)
     eltype(values) === Missing && return _logicalwriteelement(name, Metadata.Type.INT32,
         true; logical=Metadata.LogicalType(UNKNOWN=Metadata.NullType()))
     T = Base.nonmissingtype(eltype(values))

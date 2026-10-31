@@ -533,7 +533,7 @@ function _flatwritetype(::Type{T}) where {T}
 end
 
 function _flatwritable(values::AbstractVector)
-    values isa Union{LogicalColumn,FixedByteArrayVector} && return true
+    values isa LogicalColumn && return true
     return _flatwritetype(eltype(values))
 end
 
