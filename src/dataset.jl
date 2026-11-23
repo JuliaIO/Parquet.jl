@@ -143,6 +143,8 @@ function dataset_schema(path::String; map_logical_types::Dict=TLogicalTypeMap())
 end
 
 """
+    DatasetPartitions
+
 Iterator to iterate over partitions of a parquet dataset, returned by the `Tables.partitions(dataset)` method.
 Each partition is a Parquet.Table.
 """
