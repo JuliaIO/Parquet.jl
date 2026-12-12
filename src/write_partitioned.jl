@@ -148,14 +148,15 @@ Base.@nospecializeinfer function _writepartitioned(root::String, table, partitio
         String(string(name))::String => entries
         for (name, entries) in pairs(colmetadata) if !(String(string(name)) in keys)])
     # The keywords are untyped here; the options are built behind `_barrier`.
-    options = _barrier(_writeoptions; nullable=_writenullable(table), metadata=metadata,
+    parts = Tables.partitions(table)
+    options = _barrier(_writeoptions; nullable=_writenullable(table, parts), metadata=metadata,
         colmetadata=colmetadata,
         Base.structdiff(kwargs, NamedTuple{(:metadata, :colmetadata)})...)::_WriteOptions
     state = _PartitionedWrite(root, options, existing, Dict{String,Writer}(), String[],
         Dict{String,Int}(), nothing)
     try
         offset = 0
-        for part in Tables.partitions(table)
+        for part in parts
             offset += _writepartition!(state, part, keys, offset)
         end
         while !isempty(state.opened)

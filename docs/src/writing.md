@@ -105,9 +105,12 @@ The first table fixes the column names, order, and types. Every column is nullab
 `nullable=false`. Later tables convert to the first table's types exactly: an `Int32`
 column fits an `Int64` one, but a value that would round, such as 2^53 + 1 into a
 `Float64` column or 0.1 into a `Float32` one, is an error. `Parquet.write` streams a
-`Tables.partitions` source the same way, consuming one partition (one `CSV.Chunks`
-chunk, for example) at a time; a source that declares its schema, such as an
-`Arrow.Table`, keeps its columns' nullability.
+`Tables.partitions` source one partition at a time. If the source declares column
+types in `Tables.schema`, each column keeps its declared nullability. For example, an
+`Int32` column stays required and a `Union{Missing,Float64}` column stays optional
+even if the first batch contains only numbers. With no declared types, as with
+`Tables.partitioner(batches)`, all fields are optional because later batches can
+contain `missing`. This also applies when writing a partitioned dataset.
 
 ## Partitioned datasets
 
@@ -161,6 +164,12 @@ Parallel encoding can keep chunks from several row groups in memory; `ntasks=1`
 encodes and writes each job on the calling task. Smaller `rowgroupsize` and `ntasks`
 reduce encoding memory. Page indexes and row-group metadata remain in memory until
 the footer is written. The bytes written do not depend on `ntasks`.
+
+Each input batch is encoded separately. The writer groups short columns in the
+same row group into jobs of roughly a million leaf values. A small batch can fit
+in one job, so increasing `ntasks` may have no effect. Larger batches can expose
+more parallel work. Setting `pagesize=nothing` reduces page overhead, but may need
+more memory and prevents readers from skipping pages within a column chunk.
 
 The writer normally reads column vectors directly. Row-only sources are collected
 into columns; abstractly typed columns may be narrowed, and extensions may convert

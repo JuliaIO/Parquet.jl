@@ -1,5 +1,9 @@
 # Parquet.Writer: schema, row groups streamed to the sink, page indexes, and the footer.
 
+# A table uses its column types, a streaming writer may allow nulls everywhere, and
+# partitions can declare different nullability for each top-level field.
+const _Nullability = Union{Nothing,Bool,Dict{String,Type}}
+
 struct _WriteOptions
     chunk::_ChunkOptions
     rowgroupsize::Union{Nothing,Int}
@@ -7,7 +11,7 @@ struct _WriteOptions
     encoding::Any
     bloomfilter::Any
     ntasks::Int
-    nullable::Union{Nothing,Bool}
+    nullable::_Nullability
     metadata::Any
     colmetadata::Any
     limits::Limits
@@ -61,7 +65,7 @@ function _writeoptions(; compress=:snappy, compresslevel::Union{Nothing,Integer}
         dictionary::Bool=true, encoding=nothing, bloomfilter=false, rowgroupsize=1_048_576,
         pagesize=1024 * 1024, pageversion=:v1, statistics::Bool=true, pageindex::Bool=true,
         checksum::Bool=false, ntasks::Integer=Threads.nthreads(), metadata=nothing,
-        colmetadata=nothing, nullable::Union{Nothing,Bool}=nothing,
+        colmetadata=nothing, nullable::_Nullability=nothing,
         limits::Limits=Limits(), codec=nothing,
         compressionlevel::Union{Nothing,Integer}=nothing, unknown...)
     # Behind `_barrier`: building the message joins strings through code that loading
@@ -177,14 +181,13 @@ end
 # types, values).
 function _inferschema(columns::Vector{Pair{String,AbstractVector}}, options::_WriteOptions)
     limits = options.limits
-    nullable = options.nullable === true
     fragments = Vector{Metadata.SchemaElement}[]
     shapes = Any[]
     for (name, values) in columns
         occursin('\0', name) && throw(ArgumentError(
             "Parquet top-level field names cannot contain NUL"))
         # Compiled for each column's type: `_barrier`.
-        fragment, shape = _barrier(_columnfragment, name, values, nullable,
+        fragment, shape = _barrier(_columnfragment, name, values, options.nullable,
             limits)::Tuple{Vector{Metadata.SchemaElement},Any}
         push!(fragments, fragment)
         push!(shapes, shape)
@@ -201,15 +204,52 @@ function _inferschema(columns::Vector{Pair{String,AbstractVector}}, options::_Wr
         _leafspecs(schema, options), false), shapes
 end
 
+# Keep the concrete storage type of a partition (including extension conversions).
+# Whether a top-level field permits missing values is a property of the whole source.
+function _partitiontype(name::String, values::AbstractVector, nullable::_Nullability)
+    T = eltype(values)
+    nullable isa Dict || return T
+    declared = get(nullable, name, T)
+    Missing <: declared && return Union{Missing,T}
+    T === Missing && _requiredmissing(name)
+    return Base.nonmissingtype(T)
+end
+
+# A batch with only missing values may have eltype Missing even though the source
+# declares a list, timestamp or other value type. Keep that type without allocating
+# a second column of the batch's length.
+struct _MissingBatch{T} <: AbstractVector{T}
+    rows::Int
+end
+Base.size(column::_MissingBatch) = (column.rows,)
+Base.IndexStyle(::Type{<:_MissingBatch}) = IndexLinear()
+function Base.getindex(column::_MissingBatch, index::Int)
+    @boundscheck checkbounds(column, index)
+    return missing
+end
+
+function _typednulls!(columns, declared::Dict{String,Type})
+    for (i, (name, values)) in enumerate(columns)
+        _eltypeof(values) === Missing || continue
+        T = get(declared, name, Missing)
+        T === Missing && continue
+        Missing <: T || isempty(values) || _requiredmissing(name)
+        _barrier(_writedeclared, T) || continue
+        typed = isempty(values) ? Vector{T}() : _MissingBatch{T}(length(values))
+        columns[i] = name => typed
+    end
+end
+
 # The schema fragment of one input column, and its nested shape (`nothing` when the
 # column is flat).
-function _columnfragment(name::String, values::AbstractVector, nullable::Bool,
+function _columnfragment(name::String, values::AbstractVector, nullable::_Nullability,
         limits::Limits)
+    T = _partitiontype(name, values, nullable)
     if _flatwritable(values)
-        optional = nullable || Missing <: eltype(values)
+        optional = nullable === true || Missing <: T
         return Metadata.SchemaElement[_flatelement(name, values, optional, limits)], nothing
     end
-    shape = _nestedwriteshape(name, eltype(values), values, limits; nullable=nullable)
+    shape = _nestedwriteshape(name, T, values, limits; nullable=nullable === true)
     if _nestedwriteneedsscan(shape)
         for value in values
             _nestedwritescan!(shape, value)
@@ -397,7 +437,8 @@ function _bindcolumn(schema::_WriteSchema, index::Int, name::String,
     if shape === nothing
         _flatwritable(values) && throw(ArgumentError("column $(repr(name)) holds " *
             "scalars but the file's column is nested"))
-        shape = _nestedwriteshape(name, eltype(values), values, options.limits;
+        T = _partitiontype(name, values, options.nullable)
+        shape = _nestedwriteshape(name, T, values, options.limits;
             nullable=options.nullable === true)
         _nestedwriteneedsscan(shape) && foreach(value -> _nestedwritescan!(shape, value),
             values)
@@ -699,12 +740,18 @@ end
     Parquet.write(writer::Parquet.Writer, table) -> writer
 
 Append the rows of `table` (every partition of a `Tables.partitions` source) to `writer`.
+A failed write closes the writer and discards any temporary output file.
 """
 function write(writer::Writer, table)
+    return _writeparts!(writer, table, nothing)
+end
+
+function _writeparts!(writer::Writer, table, parts)
     writer.closed && throw(ArgumentError("the Parquet.Writer is closed"))
     offset = 0
     try
-        for part in Tables.partitions(table)
+        parts === nothing && (parts = Tables.partitions(table))
+        for part in parts
             offset += _writetable!(writer, part, table, offset)
         end
     catch
@@ -738,6 +785,7 @@ Base.@nospecializeinfer function _writetable!(writer::Writer, table, source, off
     # One assignment of `rows`: the encoding closures below capture it unboxed.
     columns, rows = (stored ? _storedcolumns(table) : _writeinputcolumns(table,
         options.limits))::Tuple{Vector{Pair{String,AbstractVector}},Int}
+    !stored && options.nullable isa Dict && _typednulls!(columns, options.nullable)
     shapes = nothing
     isfirst = writer.schema === nothing
     if isfirst
@@ -1184,10 +1232,10 @@ encoded on up to `ntasks` tasks and written in file order. Parallel encoding can
 chunks from several row groups; page indexes and row-group metadata stay in memory
 until close. Each partition of a `Tables.partitions` source is written as one or more
 row groups, with later partitions converted to the first partition's types. A single
-table, or a source that declares its schema (`Tables.schema`, as an `Arrow.Table` does),
-keeps the nullability of its element types; otherwise every column is nullable, since a
-later partition can hold `missing`. The one-argument form returns a function, so a table
-can be piped:
+table uses its column element types. For multiple partitions, `Tables.schema` on the
+source determines which columns allow `missing`, even when the first batch has no
+missing values. Without declared types all fields allow `missing`. The one-argument
+form returns a function, so a table can be piped:
 `CSV.File(path) |> Parquet.write("out.parquet")`.
 A regular-file path sink is written to a temporary file beside the file it replaces and
 renamed over it at the end, so a failed write leaves an existing file intact. An existing
@@ -1248,10 +1296,11 @@ function write(sink::Union{IO,AbstractString}, table; partitionby=nothing,
     end
     existing === nothing || throw(ArgumentError(
         "existing applies only to partitioned writes (partitionby)"))
-    options = _writeoptions(; nullable=_writenullable(table), kwargs...)
+    parts = Tables.partitions(table)
+    options = _writeoptions(; nullable=_writenullable(table, parts), kwargs...)
     writer = sink isa IO ? _newwriter(sink, nothing, nothing, nothing, options) :
         _openwriter(sink, options)
-    write(writer, table)
+    _writeparts!(writer, table, parts)
     if writer.schema === nothing
         _abandon!(writer)
         throw(ArgumentError("Parquet.write needs a table with at least one partition"))
@@ -1264,11 +1313,14 @@ function write(sink::Union{IO,AbstractString}; kwargs...)
     return table -> write(sink, table; kwargs...)
 end
 
-# The `nullable` option for writing `table`: `nothing`, each column as nullable as its
-# element type, for one partition or a source that declares its schema; `true`, every
-# column nullable, for partitions without one, since a later partition can hold `missing`.
-_writenullable(table) = Tables.partitions(table) isa Tuple{Any} ||
-    Tables.schema(table) isa Tables.Schema ? nothing : true
+# Index by name because partitioned output omits the partition keys. A names-only
+# schema cannot rule out a missing value in a later batch.
+function _writenullable(table, parts)
+    parts isa Tuple{Any} && first(parts) === table && return nothing
+    schema = Tables.schema(table)
+    (schema === nothing || schema.types === nothing) && return true
+    return Dict{String,Type}(String(name) => T for (name, T) in zip(schema.names, schema.types))
+end
 
 # Bytes of a file written with the defaults the package tests were written against.
 function _encodefile(table; checksum::Bool=true, dictionary::Bool=false,

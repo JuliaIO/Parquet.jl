@@ -176,6 +176,14 @@ const PARTITIONED = (
 )
 const KEYS = [:k, :g]
 
+# The first batch alone cannot tell us which fields are required.
+struct Batches end
+Tables.istable(::Type{Batches}) = true
+Tables.schema(::Batches) = Tables.Schema((:id, :price, :note),
+    (Int64, Union{Missing,Float64}, Union{Missing,String}))
+Tables.partitions(::Batches) = ((id=Int64[1, 2], price=[1.5, 2.5], note=[missing, missing]),
+    (id=Int64[3], price=[missing], note=["new"]))
+
 function writeall(directory)
     mkpath(directory)
     save(name, values) = open(io -> JSON.json(io, values), joinpath(directory, name * ".json"), "w")
@@ -192,6 +200,10 @@ function writeall(directory)
         metadata=["owner" => "interop"], colmetadata=Dict(:i8 => ["unit" => "count"]))
     save("metadata", merge(canontable(CASES[1][2]), Dict("metadata" => Dict("owner" =>
         "interop"), "colmetadata" => Dict("i8" => Dict("unit" => "count")))))
+    Parquet.write(joinpath(directory, "batches.parquet"), Batches())
+    batches = (id=1:3, price=[1.5, 2.5, missing], note=[missing, missing, "new"])
+    save("batches", merge(canontable(batches),
+        Dict("nullable" => Dict("id" => false, "price" => true, "note" => true))))
     # Read and written again (compaction), such decimals stay as stored.
     source = tempname()
     Parquet.write(source, WIDE_DECIMALS)
@@ -200,7 +212,7 @@ function writeall(directory)
     Parquet.write(joinpath(directory, "partitioned"), PARTITIONED; partitionby=KEYS)
     names = [filter(!in(KEYS), collect(keys(PARTITIONED))); KEYS]
     save("partitioned", canontable(NamedTuple{Tuple(names)}(PARTITIONED)))
-    println("Parquet.jl wrote $(length(CASES) * 2 + 3) cases")
+    println("Parquet.jl wrote $(length(CASES) * 2 + 4) cases")
     return 0
 end
 

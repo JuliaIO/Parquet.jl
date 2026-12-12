@@ -31,10 +31,12 @@ end
 # Partitions that declare their schema, as an Arrow.Table's record batches do.
 struct WRDeclaredParts
     parts::Vector{NamedTuple}
+    schema::Tables.Schema
 end
+WRDeclaredParts(parts) = WRDeclaredParts(parts, Tables.schema(first(parts)))
 Tables.istable(::Type{WRDeclaredParts}) = true
 Tables.partitions(table::WRDeclaredParts) = table.parts
-Tables.schema(table::WRDeclaredParts) = Tables.schema(first(table.parts))
+Tables.schema(table::WRDeclaredParts) = table.schema
 
 # Bytes a compiled single-task write of `table` allocates.
 function wrallocated(table; kw...)
@@ -661,4 +663,31 @@ end
     end
     @test_throws "field is required" Parquet.write(IOBuffer(),
         WRDeclaredParts([(id=[1],), (id=[missing],)]))
+end
+
+@testset "partition nullability comes from the whole source" begin
+    batches = NamedTuple[
+        (k=[1], id=[1], price=[2.5], tags=[missing]),
+        (k=[2], id=[2], price=[missing], tags=[[1, 2]]),
+        (k=[2], id=[3], price=[3.0], tags=[missing])]
+    types = (Int, Int, Union{Missing,Float64}, Union{Missing,Vector{Int}})
+    source = WRDeclaredParts(batches, Tables.Schema((:k, :id, :price, :tags), types))
+    function check(table)
+        @test eltype(table.id) === Int
+        @test eltype(table.price) === Union{Missing,Float64}
+        @test isequal(table.price, [2.5, missing, 3.0])
+        @test isequal(table.tags, [missing, [1, 2], missing])
+        @test eltype(table.tags[2]) === Int
+    end
+    check(Parquet.Table(take!(Parquet.write(IOBuffer(), source))))
+    mktempdir() do lake
+        Parquet.write(lake, source; partitionby=:k)
+        check(Parquet.Table(lake))
+    end
+    # A names-only schema gives no guarantees about later batches.
+    namesonly = WRDeclaredParts([(a=[1],), (a=[missing],)], Tables.Schema((:a,), nothing))
+    @test isequal(Parquet.Table(take!(Parquet.write(IOBuffer(), namesonly))).a, [1, missing])
+    emptyfirst = WRDeclaredParts([(a=Missing[],), (a=[1],)], Tables.Schema((:a,), (Int,)))
+    result = Parquet.Table(take!(Parquet.write(IOBuffer(), emptyfirst)))
+    @test result.a == [1] && eltype(result.a) === Int
 end

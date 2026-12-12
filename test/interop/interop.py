@@ -340,6 +340,12 @@ def read(directory):
                 problem = difference(expected, json.loads(json.dumps(actual)))
                 if problem is None and tool == "pyarrow" and "metadata" in expected:
                     problem = metadata_difference(expected, table.schema)
+                if problem is None and tool == "pyarrow" and "nullable" in expected:
+                    schema = pq.ParquetFile(path).schema
+                    nullable = {schema.column(i).name: schema.column(i).max_definition_level > 0
+                                for i in range(len(schema))}
+                    if nullable != expected["nullable"]:
+                        problem = "nullability %s, expected %s" % (nullable, expected["nullable"])
             except Exception as err:  # noqa: BLE001 (report every reader failure)
                 problem = "%s: %s" % (type(err).__name__, err)
             failures += problem is not None
