@@ -6,7 +6,8 @@
 `Tables.AbstractColumns`: `table.price`, `table[:price]`, `table["price"]`, and
 `Tables.getcolumn(table, :price)` return a column, `names(table)` lists them, and any
 Tables.jl sink accepts it. `Tables.columns(table)` returns the table itself; use
-`Tables.columntable(table)` when you need a `NamedTuple` of its columns.
+`Tables.columntable(table)` when you need a `NamedTuple` of its columns. For very
+wide files, use `Tables.getcolumn` or `select` to avoid Julia's tuple width limit.
 The table owns its columns: nothing it returns refers to the file, the byte vector, or
 the source it was read from. `Parquet.read(source, sink)` reads the same way and hands
 the columns to a sink such as `DataFrame` without copying them.
@@ -38,7 +39,9 @@ does, including directories, patterns, and vectors of file paths.
 
 Strings read as `DataStrings.DataString`s, which refer to the column's decoded bytes;
 `stringtype=String` reads them as `String`s, nested values included, at the cost of one
-allocation per value. Flat columns are mutable; `copy(table)` gives independent copies
+allocation per value. With many repeated labels, keep the default and convert
+only the values you need, for example `String.(unique(table.zone))`.
+Flat columns are mutable. `copy(table)` gives independent copies
 of every column, with the read-only list, struct, and map columns as `Vector`s of their
 rows.
 

@@ -8,8 +8,11 @@ Files are read in path order. Names starting with `.` or `_` (`_SUCCESS`, `.crc`
 
 `Parquet.Dataset(source)` opens such a source without reading column data: it reads
 the footers (on up to `ntasks` tasks) and takes the keywords of `Parquet.Table`.
-`Tables.schema(ds)` and `DataAPI.nrow(ds)` come from the footers, iterating yields one
-`Parquet.Table` per row group of each file, and `Parquet.Table(ds)` reads it all.
+`Tables.schema(ds)` comes from the footers. For an unfiltered dataset,
+`DataAPI.nrow(ds)` also uses the footers. For a filtered dataset, read the rows
+first and use `Tables.rowcount(Parquet.Table(ds))`. Iterating yields one
+`Parquet.Table` per row group. A filter that excludes every file still returns the
+dataset's columns with their original types and zero rows.
 
 ## Hive partitions
 

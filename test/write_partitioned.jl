@@ -18,6 +18,17 @@ Base.axes(column::WPShiftedVector) =
     (column.start:(column.start + length(column.values) - 1),)
 Base.getindex(column::WPShiftedVector, index::Int) = column.values[index - column.start + 1]
 
+@testset "wide Hive writes keep field order" begin
+    mktempdir() do directory
+        names = [Symbol("c", i) for i in 1:1024]
+        matrix = reshape(1:2048, 2, 1024)
+        Parquet.write(directory, Tables.table(matrix; header=names); partitionby=:c2)
+        table = Parquet.Table(directory)
+        @test collect(Tables.columnnames(table)) == [names[1]; names[3:end]; :c2]
+        @test table.c1 == [1, 2] && table.c2 == [3, 4] && table.c1024 == [2047, 2048]
+    end
+end
+
 @testset "partition names stay within the dataset" begin
     mktempdir() do directory
         root = joinpath(directory, "lake")

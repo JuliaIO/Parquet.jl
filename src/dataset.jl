@@ -9,6 +9,7 @@ struct _DatasetFile
     footer::Footer{Vector{UInt8}}
     metadata::Metadata.FileMetaData
     columns::Vector{Symbol}
+    lookup::Dict{Symbol,Int}
     types::Vector{Type}
     elements::Vector{Vector{Metadata.SchemaElement}}
     colmetadata::Vector{Vector{Pair{String,String}}}
@@ -102,14 +103,8 @@ function _dataset(inputs::Vector{Any}, paths::Vector{Union{Nothing,String}}, bas
         return _barrier(_datasetfile, inputs[index], paths[index], partitions[index],
             stringtype, int96, limits, budget)::_DatasetFile
     end)
-    names, types, elements = _unifycolumns(files, _internschemanames(keys, limits))
-    colmetadata = map(names) do name
-        for file in files
-            position = findfirst(==(name), file.columns)
-            position === nothing || return file.colmetadata[position]
-        end
-        return Pair{String,String}[]
-    end
+    names, types, elements, colmetadata = _unifycolumns(files,
+        _internschemanames(keys, limits))
     partition = zeros(Int, length(names))
     for (position, (key, T)) in enumerate(zip(keys, partitiontypes))
         name = Symbol(key)
@@ -417,7 +412,8 @@ function _datasetfile(input, path, partitions::Vector{Any}, stringtype::Type, in
             index = last + 1
         end
         footer = file.footer
-        return _DatasetFile(input, path, footer, metadata, copy(_tablenames(table)),
+        return _DatasetFile(input, path, footer, metadata, _tablenames(table),
+            _tablelookup(table),
             Type[_eltypeof(column) for column in _tablecolumns(table)], subtrees,
             file.plan.colmetadata, partitions)
     catch err
@@ -445,15 +441,18 @@ function _unifycolumns(files::Vector{_DatasetFile}, keys::Vector{Symbol})
     names = Symbol[]
     types = Type[]
     elements = Vector{Metadata.SchemaElement}[]
+    colmetadata = Vector{Pair{String,String}}[]
     first = Int[]
     position = Dict{Symbol,Int}()
     for (index, file) in enumerate(files)
-        for (name, T, subtree) in zip(file.columns, file.types, file.elements)
+        for (name, T, subtree, entries) in zip(file.columns, file.types, file.elements,
+                file.colmetadata)
             known = get(position, name, 0)
             if known == 0
                 push!(names, name)
                 push!(types, T)
                 push!(elements, subtree)
+                push!(colmetadata, entries)
                 push!(first, index)
                 position[name] = length(names)
                 continue
@@ -481,9 +480,10 @@ function _unifycolumns(files::Vector{_DatasetFile}, keys::Vector{Symbol})
         end
     end
     for (index, name) in enumerate(names)
-        all(file -> name in file.columns, files) || (types[index] = Union{Missing,types[index]})
+        all(file -> haskey(file.lookup, name), files) ||
+            (types[index] = Union{Missing,types[index]})
     end
-    return names, types, elements
+    return names, types, elements, colmetadata
 end
 
 # The type that holds every value of the read types `S` and `T` exactly, when one
@@ -560,7 +560,7 @@ function _foldfilter(expr, negate::Bool, ds::Dataset, file::_DatasetFile)
     ref = expr.lhs.ref
     index = ref isa Symbol ? something(findfirst(==(ref), ds.names), 0) : 0
     key = index == 0 ? 0 : ds.partition[index]
-    key == 0 && index > 0 && ref in file.columns &&
+    key == 0 && index > 0 && haskey(file.lookup, ref) &&
         return negate ? Tables.NotExpr(expr) : expr
     # A partition value, or `missing` for a column the file lacks.
     value = key > 0 ? file.partitions[key] : missing
@@ -571,12 +571,19 @@ end
 # The scan a file is read with: the dataset's output columns it has, its folded filter,
 # and a row window.
 function _filescan(ds::Dataset, file::_DatasetFile, filter, offset::Int, limit)
-    needed = Symbol[]
+    # Resolve to physical positions once. Resolving a list of names again in
+    # Tables.resolve would scan the entire schema for each requested column.
+    needed = Int[]
+    seen = falses(length(file.columns))
     for (index, _) in _datasetoutputs(ds)
-        name = ds.names[index]
-        ds.partition[index] == 0 && name in file.columns && !(name in needed) &&
-            push!(needed, name)
+        ds.partition[index] == 0 || continue
+        position = get(file.lookup, ds.names[index], 0)
+        (position == 0 || seen[position]) && continue
+        push!(needed, position)
+        seen[position] = true
     end
+    length(needed) == length(file.columns) &&
+        return Tables.Scan(; filter=filter, limit=limit, offset=offset)
     return Tables.Scan(; select=needed, filter=filter, limit=limit, offset=offset)
 end
 
@@ -614,17 +621,19 @@ function _datasettable(ds::Dataset, file::_DatasetFile, table::Table,
     names = Symbol[]
     columns = AbstractVector[]
     elements = Metadata.SchemaElement[]
+    seen = falses(length(ds.names))
     for (index, name) in outputs
         T = ds.types[index]
         column = if ds.partition[index] > 0
             _constantcolumn(T, file.partitions[ds.partition[index]], rows, budget)
-        elseif ds.names[index] in file.columns
+        elseif haskey(file.lookup, ds.names[index])
             # Behind `_barrier`: compiled for the column's concrete type only.
             _barrier(_datasetcolumn, T, Tables.getcolumn(table, ds.names[index]),
-                ds.names[index], file, budget)
+                ds.names[index], file, budget, seen[index])
         else
             _constantcolumn(T, missing, rows, budget)
         end
+        seen[index] = true
         push!(names, name)
         push!(columns, column)
         subtree = copy(ds.elements[index])
@@ -669,11 +678,15 @@ end
 # A file's column as the dataset's type `T`, which can be wider than the file's: a value
 # the wider type cannot hold (a far timestamp at a finer unit) names the column and file.
 function _datasetcolumn(T::Type, column::AbstractVector, name::Symbol, file::_DatasetFile,
-        budget::_ByteBudget)
+        budget::_ByteBudget, duplicate::Bool)
     try
         if eltype(column) !== T &&
                 !(column isa Union{DataStrings.StringVector,DataStrings.BytesVector})
             _chargearray!(budget, T, length(column))
+        elseif duplicate
+            # Repeated selections must be independently mutable, as for one file.
+            _chargecolumncopy!(budget, column, length(column))
+            column = copy(column)
         end
         return _convertcolumn(T, column)
     catch err
@@ -953,9 +966,12 @@ Tables.columnaccess(::Type{Dataset}) = true
 Tables.columns(ds::Dataset) = Tables.columns(_readdataset(ds))
 
 function Tables.schema(ds::Dataset)
+    # Pass vectors so Tables can choose its stored representation before a wide
+    # schema costs a compiler specialization on a tuple of every column type.
+    ds.bound === nothing && return Tables.Schema(ds.names, ds.types)
     outputs = _datasetoutputs(ds)
-    return Tables.Schema(Tuple(name for (_, name) in outputs),
-        Tuple(ds.types[index] for (index, _) in outputs))
+    return Tables.Schema(Symbol[name for (_, name) in outputs],
+        Type[ds.types[index] for (index, _) in outputs])
 end
 
 Tables.columnnames(ds::Dataset) = Tables.schema(ds).names
@@ -998,7 +1014,8 @@ end
 
 function _columnentries(x, column::Union{Symbol,Int})
     names, entries = _colmetadataentries(x)
-    index = column isa Int ? column : findfirst(==(column), names)
+    index = column isa Int ? column : x isa Table ? get(_tablelookup(x), column, 0) :
+        findfirst(==(column), names)
     (index === nothing || !(1 <= index <= length(names))) && throw(ArgumentError(
         "$(column isa Symbol ? ":" : "")$column is not a column of this " *
         "$(nameof(typeof(x)))"))

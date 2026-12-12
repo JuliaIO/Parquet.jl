@@ -179,28 +179,35 @@ Base.@nospecializeinfer function _writepartition!(state::_PartitionedWrite, part
         key in names || throw(ArgumentError("partitionby names $(repr(key)), which is " *
             "not a column"))
     end
-    data = Symbol[Symbol(name) for name in names if !(name in keys)]
-    isempty(data) && throw(ArgumentError(
+    datacolumns = Pair{String,AbstractVector}[name => _barrier(_partitioncolumn, name,
+        values) for (name, values) in columns if !(name in keys)]
+    isempty(datacolumns) && throw(ArgumentError(
         "partitionby uses every column, so the files would have no columns"))
     keycolumns = Tuple(Any[last(columns[findfirst(==(key), names)]) for key in keys])
-    datacolumns = AbstractVector[_barrier(_partitioncolumn, String(name),
-        last(columns[findfirst(==(String(name)), names)])) for name in data]
     # The key columns' types are known at run time.
     groups = _barrier(_partitiongroups, keycolumns, rows)
-    _barrier(_writegroups!, state, groups, keys, data, datacolumns, offset)
+    _barrier(_writegroups!, state, groups, keys, datacolumns, offset)
     return rows
 end
 
+# The columns have already been validated. Keep the views in a vector so writing
+# a wide partition never constructs a NamedTuple type for the whole schema.
+struct _PartitionGroup
+    columns::Vector{Pair{String,AbstractVector}}
+    rows::Int
+end
+_inputvectors(group::_PartitionGroup, ::Limits) = group.columns, group.rows
+
 # Writes each group of rows (key => indices) to its partition's file.
 function _writegroups!(state::_PartitionedWrite, groups::Vector{<:Pair},
-        keys::Vector{String}, data::Vector{Symbol}, datacolumns::Vector{AbstractVector},
-        base::Int)
+        keys::Vector{String}, datacolumns::Vector{Pair{String,AbstractVector}}, base::Int)
     for (key, indices) in groups
         directory = join((_hivecomponent(name, value)
             for (name, value) in zip(keys, key)), '/')
-        group = NamedTuple{Tuple(data)}(Tuple(Any[_barrier(view, column,
+        columns = Pair{String,AbstractVector}[name => _barrier(view, column,
             firstindex(column) == 1 ? indices : indices .+ (firstindex(column) - 1))
-            for column in datacolumns]))
+            for (name, column) in datacolumns]
+        group = _PartitionGroup(columns, length(indices))
         writer = _partitionwriter!(state, directory)
         _writetable!(writer, group, group, base, indices)
         state.template === nothing && (state.template = writer)

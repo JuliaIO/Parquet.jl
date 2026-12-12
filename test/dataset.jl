@@ -14,6 +14,59 @@ dsrows(table) = Tables.rowcount(table)
 plainvalues(column) = [value isa Parquet.DataStrings.DataString ? String(value) : value
     for value in column]
 
+@testset "repeated dataset selections are independently mutable" begin
+    bytes = take!(Parquet.write(IOBuffer(), (id=[1, 2], v=["one", "two"]);
+        colmetadata=Dict(:id => ["unit" => "inch"])))
+    select = [:v => :before, :id => :x, :id => :y, :v => :after]
+    ds = Parquet.Dataset([bytes]; select=select)
+    for table in (Parquet.Table(ds), first(ds))
+        @test Tables.columnnames(table) == (:before, :x, :y, :after)
+        @test DataAPI.colmetadata(table, :y, "unit") == "inch"
+        table.x[2] = 5
+        table.after[1] = "three"
+        @test table.y == [1, 2] && table.before == ["one", "two"]
+    end
+    minimum = minimummaterializedlimit(limits -> Parquet.Table([bytes]; limits=limits))
+    @test_throws Parquet.LimitError Parquet.Table([bytes]; select=select,
+        limits=Parquet.Limits(max_materialized_bytes=minimum))
+end
+
+@testset "wide datasets retain column order and support projection" begin
+    n = 1024
+    names = [Symbol("field", i) for i in 1:n]
+    matrix = reshape(Int32.(1:2n), 2, n)
+    source = Tables.table(matrix; header=names)
+    bytes = take!(Parquet.write(IOBuffer(), source))
+    ds = Parquet.Dataset([bytes, bytes])
+    table = Parquet.Table(ds)
+    for t in (ds, table)
+        schema = Tables.schema(t)
+        @test collect(schema.names) == names
+        @test collect(schema.types) == fill(Int32, n)
+        @test Tables.columnnames(t) == schema.names
+    end
+    @test table[n] == repeat(matrix[:, end], 2)
+    selected = Parquet.Table([bytes, bytes]; select=[:field1024, :field1],
+        filter=Parquet.col(:field2) > 3)
+    @test selected.field1 == [2, 2] && selected.field1024 == [2n, 2n]
+end
+
+@testset "empty dataset selections preserve the unified schema" begin
+    mktempdir() do dir
+        dswrite(dir, "year=2024/part.parquet", (id=Int32[1], city=["Lima"]))
+        dswrite(dir, "year=2025/part.parquet", (id=Int64[2], fare=[7.5]))
+        ds = Parquet.Dataset(dir; filter=Parquet.col(:year) < 2024, stringtype=String)
+        schema = Tables.schema(ds)
+        @test schema.names == (:id, :city, :fare, :year)
+        @test schema.types == (Int64, Union{Missing,String}, Union{Missing,Float64}, Int64)
+        @test isempty(collect(Tables.partitions(ds)))
+        table = Parquet.Table(ds)
+        @test Tables.schema(table) == schema
+        @test Tables.rowcount(table) == 0
+        @test all(isempty, Tables.columntable(table))
+    end
+end
+
 @testset "datasets retain stream inputs for later reads" begin
     bytes = take!(Parquet.write(IOBuffer(), (id=collect(1:4),); rowgroupsize=2))
     streams = [IOBuffer(bytes), IOBuffer(bytes)]

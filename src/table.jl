@@ -24,6 +24,7 @@ function Table(metadata::Metadata.FileMetaData, schema::Schema, names::Vector{Sy
 end
 
 _tablenames(table::Table) = getfield(table, :names)
+_tablelookup(table::Table) = getfield(table, :lookup)
 
 _tablecolmetadata(table::Table) = getfield(table, :colmetadata)
 
@@ -1348,11 +1349,13 @@ const isnull = Tables.isnull
 Tables.columns(table::Table) = table
 
 function Tables.columnnames(table::Table)
-    return Tuple(_tablenames(table))
+    names = _tablenames(table)
+    # Match Tables.Schema's vector representation above the tuple width limit.
+    return length(names) > typemax(UInt16) ? copy(names) : Tuple(names)
 end
 
 function Tables.getcolumn(table::Table, name::Symbol)
-    return _tablecolumns(table)[getfield(table, :lookup)[name]]
+    return _tablecolumns(table)[_tablelookup(table)[name]]
 end
 
 function Tables.getcolumn(table::Table, index::Int)
