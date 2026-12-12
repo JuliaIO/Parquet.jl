@@ -173,7 +173,7 @@ end
 Base.@nospecializeinfer function _writepartition!(state::_PartitionedWrite, part,
         keys::Vector{String}, offset::Int)
     Base.@nospecialize part
-    columns, rows = _writecolumnvectors(Tables.columns(part), state.options.limits)
+    columns, rows = _inputvectors(part, state.options.limits)
     names = first.(columns)
     for key in keys
         key in names || throw(ArgumentError("partitionby names $(repr(key)), which is " *

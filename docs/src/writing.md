@@ -173,7 +173,9 @@ more parallel work. Setting `pagesize=nothing` reduces page overhead, but may ne
 more memory and prevents readers from skipping pages within a column chunk.
 
 The writer normally reads column vectors directly. Row-only sources are collected
-into columns; abstractly typed columns may be narrowed, and extensions may convert
-them. Schema inference and encoding may visit values more than once. Chunked columns
+into columns. For rows without a schema, every row must supply the first row's
+columns, in any order. Use `missing` for absent values. Abstractly typed columns
+may be narrowed, and extensions may convert them. Schema inference and encoding
+may visit values more than once. Chunked columns
 (SentinelArrays' `ChainedVector`, as Arrow.jl returns for multi-batch tables) are read
 chunk by chunk.

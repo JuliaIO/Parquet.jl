@@ -186,7 +186,8 @@ Base.@nospecializeinfer function _writeinputrowcolumns(table, limits::Limits)
     Base.@nospecialize table
     rowsource = Tables.rows(table)
     schema = _writerowschema(rowsource, limits)
-    schema === nothing && return _writeinputcolumns(_collectrows(table), limits)
+    schema === nothing && return _writecolumnvectors(
+        _collectrows(table, rowsource, limits), limits)
     names, types = schema
     normalized = _validatewritecolumnnames(names)
     _preflightwriterowtypes(normalized, types, limits)
@@ -197,15 +198,60 @@ Base.@nospecializeinfer function _writeinputrowcolumns(table, limits::Limits)
     output = Pair{String,AbstractVector}[]
     sizehint!(output, length(columns))
     for index in eachindex(normalized)
-        push!(output, Pair{String,AbstractVector}(normalized[index],
-            _barrier(_writeinputcolumn, normalized[index], columns[index])))
+        push!(output, normalized[index] => columns[index])
     end
     return output, rowcount
 end
 
-# Rows without a declared schema (a generator of NamedTuples, a vector of dictionaries) are
-# collected into columns as Tables.columns collects them, widening types as values come.
-function _collectrows(table)
+# Tables.columns infers the column names from the first row and only asks later
+# rows for those names. Check each row as it passes so an extra field cannot vanish.
+struct _CheckedRows{R}
+    rows::R
+    count::Union{Nothing,Int}
+    limits::Limits
+end
+Tables.isrowtable(::Type{<:_CheckedRows}) = true
+Base.IteratorSize(::Type{<:_CheckedRows}) = Base.SizeUnknown()
+
+function Base.iterate(source::_CheckedRows, state=nothing)
+    item = state === nothing ? iterate(source.rows) : iterate(source.rows, state[1])
+    count = state === nothing ? 0 : state[3]
+    if item === nothing
+        source.count === nothing || source.count == count || throw(ArgumentError(
+            "row-oriented Tables source yielded $count rows but declared $(source.count)"))
+        return nothing
+    end
+    row, next = item
+    count += 1
+    _checklimit(:container_elements, count, source.limits.max_container_elements)
+    source.count === nothing || count <= source.count || throw(ArgumentError(
+        "row-oriented Tables source yielded more rows than declared"))
+    names = Tuple(Tables.columnnames(row))
+    if state === nothing
+        _checklimit(:container_elements, length(names), source.limits.max_container_elements)
+        _validatewritecolumnnames(names)
+    elseif names != state[2]
+        _checkrowkeys(row, count, state[2], names)
+        names = state[2]
+    end
+    return row, (next, names, count)
+end
+
+function _checkrowkeys(row, index, expected, found)
+    key(name) = repr(row isa AbstractDict{<:AbstractString} ? String(name) : name)
+    hint = "Use the same keys in every row and missing for a null value."
+    remaining = Set(expected)
+    for name in found
+        name in remaining || throw(ArgumentError(
+            "row $index adds column $(key(name)). $hint"))
+        delete!(remaining, name)
+    end
+    isempty(remaining) || throw(ArgumentError(
+        "row $index has no entry for column $(key(first(remaining))). $hint"))
+    return
+end
+
+function _collectrows(table, rows, limits::Limits)
     Base.@nospecialize table
     message = "Parquet.write needs a Tables.jl table, such as a DataFrame, a NamedTuple " *
         "of vectors, or a vector of NamedTuples; got $(typeof(table))"
@@ -214,27 +260,23 @@ function _collectrows(table)
         Tables.istable(eltype(table)) && throw(ArgumentError(message * ", which holds " *
             "tables; pass Tables.partitioner(tables) to write them into one file"))
     try
-        return Tables.columns(table)
+        return Tables.columns(_CheckedRows(rows, _writerowcount(rows, limits), limits))
     catch err
-        # Tables reads the first row's keys from every dictionary row.
-        err isa KeyError && table isa AbstractVector{<:AbstractDict} &&
-            throw(_dictrowerror(table, err.key))
         err isa ArgumentError && occursin("AbstractRow", err.msg) || rethrow()
         throw(ArgumentError(message))
     end
 end
 
-function _dictrowerror(rows::AbstractVector, key)
-    row = findfirst(row -> !haskey(row, key), rows)
-    return ArgumentError("row $row has no entry for column $(repr(key)); every row must " *
-        "have the keys of the first row (use missing for a null value)")
+Base.@nospecializeinfer function _inputvectors(table, limits::Limits)
+    Base.@nospecialize table
+    Tables.columnaccess(table) && return _writecolumnvectors(Tables.columns(table), limits)
+    return _barrier(_writeinputrowcolumns, table,
+        limits)::Tuple{Vector{Pair{String,AbstractVector}},Int}
 end
 
 Base.@nospecializeinfer function _writeinputcolumns(table, limits::Limits)
     Base.@nospecialize table
-    Tables.columnaccess(table) || return _barrier(_writeinputrowcolumns, table,
-        limits)::Tuple{Vector{Pair{String,AbstractVector}},Int}
-    output, rows = _writecolumnvectors(Tables.columns(table), limits)
+    output, rows = _inputvectors(table, limits)
     for index in eachindex(output)
         name, values = output[index]
         output[index] = name => _barrier(_writeinputcolumn, name, values)
