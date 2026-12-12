@@ -50,7 +50,12 @@ The keywords and their defaults (pyarrow's, except `pageindex`, which is on):
 ## Column types
 
 Each column's element type decides its Parquet type, including nested and `missing`
-values; [Type mapping](@ref) lists every type in both directions.
+values. [Type mapping](@ref) lists the types in both directions.
+
+For rows without a declared schema, such as a vector of dictionaries, use the same
+keys in every row. Keys may appear in any order. Use `missing` for a null value.
+The writer rejects extra or absent keys and checks that mixed numeric values can
+share a column without rounding, including inside lists, structs and maps.
 
 ## Compression and encodings
 
@@ -109,7 +114,10 @@ column fits an `Int64` one, but a value that would round, such as 2^53 + 1 into 
 `Tables.partitions` source one partition at a time. If the source declares column
 types in `Tables.schema`, each column keeps its declared nullability. For example, an
 `Int32` column stays required and a `Union{Missing,Float64}` column stays optional
-even if the first batch contains only numbers. With no declared types, as with
+even if the first batch contains only numbers. Keep the same nested types across
+batches. For example, if a list may later contain nulls, use
+`Vector{Union{Missing,Int}}` for its rows from the first batch.
+With no declared types, as with
 `Tables.partitioner(batches)`, all fields are optional because later batches can
 contain `missing`. This also applies when writing a partitioned dataset.
 

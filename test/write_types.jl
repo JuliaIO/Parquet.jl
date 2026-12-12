@@ -170,6 +170,12 @@ end
         (value=Union{Nothing,Int}[1, nothing],))
     @test_throws "does not convert to Float64 exactly" wtwrite(
         (value=Any[2^53 + 1, 0.5],))
+    for wrap in (x -> [x], x -> (x, x), x -> (a=x,), x -> Dict("a" => x),
+            x -> ["a" => x], x -> [(a=[x],)])
+        @test_throws "exactly" wtwrite((value=Any[wrap(2^53 + 1), wrap(0.5)],))
+        values = Any[wrap(2^53), wrap(0.5)]
+        @test isequal(Parquet._narrowwritecolumn("value", values), values)
+    end
     # Int8 and UInt64 promote to UInt64, which cannot hold -1.
     @test_throws "column \"value\" value -1 does not convert to UInt64 exactly" wtwrite(
         (value=Any[Int8(-1), UInt64(2)^63],))

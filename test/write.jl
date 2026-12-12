@@ -1205,9 +1205,30 @@ end
     reordered = NamedTuple[(b=2, a=1), (a=3, b=4)]
     table = Parquet.Table(take!(Parquet.write(IOBuffer(), reordered)))
     @test Tables.columntable(table) == (b=[2, 4], a=[1, 3])
+    # Values must reach the writer's exactness checks before type promotion.
+    for rows in (NamedTuple[(a=2^53 + 1,), (a=0.5,)],
+            [Dict{Symbol,Any}(:a => 2^53 + 1), Dict{Symbol,Any}(:a => 0.5)])
+        for source in (rows, reverse(rows), (row for row in rows))
+            io = IOBuffer()
+            @test_throws "does not convert to Float64 exactly" Parquet.write(io, source)
+            @test position(io) == 0
+        end
+    end
+    exact = NamedTuple[(a=2^53,), (a=0.5,), (a=missing,)]
+    @test isequal(Parquet.Table(Parquet._encodefile(exact)).a, [2.0^53, 0.5, missing])
+    @test_throws "mixes values of types" Parquet.write(IOBuffer(), NamedTuple[(a=1,), (a=true,)])
+    consumed = Ref(0)
+    strings = ((consumed[] += 1; (s="too long",)) for _ in 1:4)
+    @test_throws Parquet.LimitError Parquet.write(IOBuffer(), strings;
+        limits=Parquet.Limits(max_string_bytes=4))
+    @test consumed[] == 1
     mktempdir() do lake
         rows = NamedTuple[(k=1, a=2), (k=1, a=3, b=4)]
         @test_throws "row 2 adds column :b" Parquet.write(lake, rows; partitionby=:k)
+        @test isempty(readdir(lake))
+        mixed = NamedTuple[(k=1, a=2^53 + 1), (k=1, a=0.5)]
+        @test_throws "does not convert to Float64 exactly" Parquet.write(lake, mixed;
+            partitionby=:k)
         @test isempty(readdir(lake))
     end
 end

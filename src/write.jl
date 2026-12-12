@@ -37,10 +37,10 @@ Base.@noinline function _preflightwriteroweltype(rows, limits::Limits)
     Base.IteratorEltype(typeof(rows)) isa Base.HasEltype || return nothing
     T = eltype(rows)
     isconcretetype(T) || return nothing
-    if T <: NamedTuple
+    if T <: Union{NamedTuple,Tuple}
         _checklimit(:container_elements, fieldcount(T),
             limits.max_container_elements)
-        return T
+        T <: NamedTuple && return T
     end
     return nothing
 end
@@ -186,8 +186,7 @@ Base.@nospecializeinfer function _writeinputrowcolumns(table, limits::Limits)
     Base.@nospecialize table
     rowsource = Tables.rows(table)
     schema = _writerowschema(rowsource, limits)
-    schema === nothing && return _writecolumnvectors(
-        _collectrows(table, rowsource, limits), limits)
+    schema === nothing && return _collectrows(table, rowsource, limits)
     names, types = schema
     normalized = _validatewritecolumnnames(names)
     _preflightwriterowtypes(normalized, types, limits)
@@ -201,40 +200,6 @@ Base.@nospecializeinfer function _writeinputrowcolumns(table, limits::Limits)
         push!(output, normalized[index] => columns[index])
     end
     return output, rowcount
-end
-
-# Tables.columns infers the column names from the first row and only asks later
-# rows for those names. Check each row as it passes so an extra field cannot vanish.
-struct _CheckedRows{R}
-    rows::R
-    count::Union{Nothing,Int}
-    limits::Limits
-end
-Tables.isrowtable(::Type{<:_CheckedRows}) = true
-Base.IteratorSize(::Type{<:_CheckedRows}) = Base.SizeUnknown()
-
-function Base.iterate(source::_CheckedRows, state=nothing)
-    item = state === nothing ? iterate(source.rows) : iterate(source.rows, state[1])
-    count = state === nothing ? 0 : state[3]
-    if item === nothing
-        source.count === nothing || source.count == count || throw(ArgumentError(
-            "row-oriented Tables source yielded $count rows but declared $(source.count)"))
-        return nothing
-    end
-    row, next = item
-    count += 1
-    _checklimit(:container_elements, count, source.limits.max_container_elements)
-    source.count === nothing || count <= source.count || throw(ArgumentError(
-        "row-oriented Tables source yielded more rows than declared"))
-    names = Tuple(Tables.columnnames(row))
-    if state === nothing
-        _checklimit(:container_elements, length(names), source.limits.max_container_elements)
-        _validatewritecolumnnames(names)
-    elseif names != state[2]
-        _checkrowkeys(row, count, state[2], names)
-        names = state[2]
-    end
-    return row, (next, names, count)
 end
 
 function _checkrowkeys(row, index, expected, found)
@@ -251,6 +216,56 @@ function _checkrowkeys(row, index, expected, found)
     return
 end
 
+# For a source without a schema, check the keys before collecting each row. Keep
+# mixed values in their original types for _narrowwritecolumn to check exactness.
+# Promoting while collecting could round a large integer before that check.
+function _collectrowvalues(rows, limits::Limits)
+    expected = _writerowcount(rows, limits)
+    columns = Pair{String,AbstractVector}[]
+    names = nothing
+    count = 0
+    for row in rows
+        count += 1
+        _checklimit(:container_elements, count, limits.max_container_elements)
+        expected === nothing || count <= expected || throw(ArgumentError(
+            "row-oriented Tables source yielded more rows than declared"))
+        found = Tables.columnnames(row)
+        if names === nothing
+            _checklimit(:container_elements, length(found), limits.max_container_elements)
+            names = found isa Tuple ? found : collect(found)
+            # Tuples use integer positions. Tables.columns names those columns "1", "2", ...
+            normalized = _validatewritecolumnnames([n isa Int ? Symbol(n) : n for n in names])
+            for (key, name) in zip(names, normalized)
+                value = Tables.getcolumn(row, key)
+                _checkwriterowvalue(value, limits)
+                push!(columns, name => [value])
+            end
+        else
+            names == found || _checkrowkeys(row, count, names, found)
+            for (index, key) in enumerate(names)
+                value = Tables.getcolumn(row, key)
+                _checkwriterowvalue(value, limits)
+                name, values = columns[index]
+                if !(value isa eltype(values))
+                    values = convert(Vector{Any}, values)
+                    columns[index] = name => values
+                end
+                push!(values, value)
+            end
+        end
+    end
+    expected === nothing || count == expected || throw(ArgumentError(
+        "row-oriented Tables source yielded $count rows but declared $expected"))
+    if count == 0 && Base.IteratorEltype(rows) isa Base.HasEltype
+        # Infer empty tuple or struct columns exactly as Tables does without
+        # restarting a one-pass iterator. A dictionary's fields are not its keys.
+        T = eltype(rows)
+        isconcretetype(T) && !(T <: AbstractDict) &&
+            return _writecolumnvectors(Tables.columns(T[]), limits)
+    end
+    return columns, count
+end
+
 function _collectrows(table, rows, limits::Limits)
     Base.@nospecialize table
     message = "Parquet.write needs a Tables.jl table, such as a DataFrame, a NamedTuple " *
@@ -260,7 +275,7 @@ function _collectrows(table, rows, limits::Limits)
         Tables.istable(eltype(table)) && throw(ArgumentError(message * ", which holds " *
             "tables; pass Tables.partitioner(tables) to write them into one file"))
     try
-        return Tables.columns(_CheckedRows(rows, _writerowcount(rows, limits), limits))
+        return _collectrowvalues(rows, limits)
     catch err
         err isa ArgumentError && occursin("AbstractRow", err.msg) || rethrow()
         throw(ArgumentError(message))
@@ -287,7 +302,9 @@ end
 # Validate the complete column table before either a file or a partitioned write begins.
 Base.@nospecializeinfer function _writecolumnvectors(columns, limits::Limits)
     Base.@nospecialize columns
-    names = collect(Tables.columnnames(columns))
+    raw = Tables.columnnames(columns)
+    _checklimit(:container_elements, length(raw), limits.max_container_elements)
+    names = collect(raw)
     normalized = _validatewritecolumnnames(names)
     output = Pair{String,AbstractVector}[]
     sizehint!(output, length(names)::Int)
@@ -501,8 +518,9 @@ function _writenarrowed(::Type{T}, value, name::String) where {T}
         err isa InexactError || rethrow()
         _notexact(T, value, name)
     end
-    T <: Union{Real,Durations.Timestamp} && !isequal(converted, value) &&
-        _notexact(T, value, name)
+    # A container conversion also promotes its children. Check the whole value
+    # so an inexact numeric conversion inside a list, struct or map cannot pass.
+    converted === value || isequal(converted, value) || _notexact(T, value, name)
     return converted
 end
 

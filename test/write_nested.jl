@@ -1003,6 +1003,13 @@ end
     # Rows without names are collected as Tables.columns collects them, under the limits.
     unnamed = WNSchemaLessRows(NTuple{3,Int32}[])
     @test_throws Parquet.LimitError Parquet._encodefile(unnamed; limits=rowlimits)
+    emptytable = Parquet.Table(Parquet._encodefile(unnamed))
+    @test Tables.columntable(emptytable) == Tables.columntable(unnamed)
+    @test Tables.schema(emptytable).types == (Int32, Int32, Int32)
+    tuples = WNSchemaLessRows([(1, 2), (3, 4)])
+    @test Tables.columntable(Parquet.Table(Parquet._encodefile(tuples))) ==
+        Tables.columntable(tuples)
+    @test isempty(Tables.columnnames(Parquet.Table(Parquet._encodefile(Dict{Symbol,Int}[]))))
 
     wide = WNSchemaLessRows(
         NamedTuple{(:left,:right),Tuple{Int32,Int32}}[])
