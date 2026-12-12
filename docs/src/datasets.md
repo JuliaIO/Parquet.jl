@@ -65,10 +65,12 @@ Columns match by name across files, in the order they first appear:
 - A column some files lack reads as `missing` in their rows.
 - A column that is required in one file and optional in another, or all-null in one
   file, reads as `Union{Missing,T}`.
-- A column whose files store types that widen without loss reads as the wider type, as
-  `pyarrow.dataset` reads it: `Int32` and `Int64` as `Int64` (integers of mixed
-  signedness as `Int64`), `Float32` and `Float64` as `Float64`, and millisecond and
-  microsecond timestamps as microseconds.
+- A column whose files store types that widen without loss reads as the wider type.
+  For example, `Int32` and `Int64` read as `Int64`, `Float32` and `Float64` as
+  `Float64`, and millisecond and microsecond timestamps as microseconds.
+- Mixing signed and unsigned integers gives `Int64` regardless of file order.
+  Mixing `UInt64` with a signed type is an error because `Int64` cannot represent
+  the full range of `UInt64`.
 - Other differences in element type are an `ArgumentError` that names the column and
   both files.
 

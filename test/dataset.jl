@@ -349,6 +349,19 @@ end
                 last(second_))).a == [last(second_)]
         end
     end
+    # Neither file order nor a filter that skips a file changes the unified type.
+    sources = [take!(Parquet.write(IOBuffer(), (a=values,))) for values in
+        (Int8[-1], UInt8[255], Union{Missing,Int16}[-2, missing])]
+    for order in ([1, 2, 3], [3, 2, 1], [2, 3, 1])
+        ds = Parquet.Dataset(sources[order]; filter=Parquet.col(:a) > 0)
+        @test Tables.schema(ds).types == (Union{Missing,Int64},)
+        @test Parquet.Table(ds).a == [255]
+        table = Parquet.Table(sources[order])
+        @test eltype(table.a) === Union{Missing,Int64}
+        @test sort(collect(skipmissing(table.a))) == [-2, -1, 255]
+        back = Parquet.Table(take!(Parquet.write(IOBuffer(), table)))
+        @test eltype(back.a) === eltype(table.a) && isequal(back.a, table.a)
+    end
     # The finer unit wins whatever the file order; a value it cannot hold names the file.
     us(y, m, d) = Durations.Timestamp{Microsecond}(Dates.DateTime(y, m, d))
     ns(y, m, d) = Durations.Timestamp{Nanosecond}(Dates.DateTime(y, m, d))

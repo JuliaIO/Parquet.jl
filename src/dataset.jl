@@ -492,10 +492,11 @@ end
 # other pair.
 function _widentype(S::Type, T::Type)
     if S <: Union{Signed,Unsigned} && T <: Union{Signed,Unsigned}
-        for W in (S, T, Int64)
-            typemin(W) <= typemin(S) && typemin(W) <= typemin(T) &&
-                typemax(S) <= typemax(W) && typemax(T) <= typemax(W) && return W
-        end
+        # Always use Int64 for mixed signs. Picking Int16 for Int16 and UInt8
+        # would give a different result if Int8 and UInt8 were combined first.
+        W = (S <: Signed) == (T <: Signed) ? promote_type(S, T) : Int64
+        typemin(W) <= typemin(S) && typemin(W) <= typemin(T) &&
+            typemax(S) <= typemax(W) && typemax(T) <= typemax(W) && return W
     elseif S <: AbstractFloat && T <: AbstractFloat
         return promote_type(S, T)
     elseif S <: Durations.Timestamp && T <: Durations.Timestamp
