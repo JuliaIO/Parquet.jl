@@ -148,7 +148,8 @@ Lists, structs, and maps read as typed rows, in [`Parquet.ListVector`](@ref),
 - A map row is a [`Parquet.MapValue{K,V}`](@ref Parquet.MapValue), a read-only
   `AbstractDict{K,V}`: it iterates the map's `key => value` pairs in file order,
   duplicate keys included, and `row[key]`, `get`, and `haskey` find the last entry with
-  that key, as `Dict(row)` keeps it.
+  that key, as `Dict(row)` keeps it. Maps with unique keys compare as dictionaries.
+  When a key repeats, equality compares every entry in file order.
 
 Inside containers and DataFrame cells, list and map rows print as the plain values they
 hold, `[1, missing]` and `Dict("a"=>1)`, without their element types.

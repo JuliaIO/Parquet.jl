@@ -24,8 +24,10 @@ end
 
 A row of a map column: a read-only dictionary that iterates the map's `key => value`
 entries in stored order, duplicate keys included, which `length` counts. `row[key]`,
-`get`, and `haskey` find the last entry with that key, the one `Dict(row)` keeps;
-`keys(row)` and `values(row)` are vectors in stored order. Each lookup scans the row, so
+`get`, and `haskey` find the last entry with that key, the one `Dict(row)` keeps.
+`keys(row)` and `values(row)` are vectors in stored order. Maps with unique keys compare
+as dictionaries. Maps with duplicate keys compare all entries in order.
+Each lookup scans the row, so
 for many lookups in a large map `Dict(row)` is faster. `collect(row)` gives the
 `Vector{Pair{K,V}}` of entries and `copy(row)` a `Dict{K,V}`.
 """
@@ -199,6 +201,20 @@ end
 
 Base.keys(row::MapValue{K}) where {K} = ListValue{K}(row.keys, row.first, row.last)
 Base.values(row::MapValue{K,V}) where {K,V} = ListValue{V}(row.values, row.first, row.last)
+
+# AbstractDict's equality looks up each key in the other map. With duplicate keys
+# this can lose earlier entries and even give different answers in opposite orders.
+function _mapequal(compare, left::MapValue, right::AbstractDict)
+    length(left) == length(right) || return false
+    if right isa MapValue && isequal(keys(left), keys(right))
+        return compare(values(left), values(right))
+    end
+    allunique(keys(left)) || return false
+    return invoke(compare, Tuple{AbstractDict,AbstractDict}, left, right)
+end
+
+Base.isequal(left::MapValue, right::AbstractDict) = _mapequal(isequal, left, right)
+Base.:(==)(left::MapValue, right::AbstractDict) = _mapequal(==, left, right)
 
 # Inside a container or under `:compact` (DataFrame cells), rows print as the plain Julia
 # values they hold, without element types: `[1, missing]`, `Dict("a" => 1)`.

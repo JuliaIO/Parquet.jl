@@ -81,6 +81,22 @@ end
     @test get(() -> 0, row, "z") == 0 && haskey(row, "b") && !haskey(row, "z")
     @test_throws KeyError row["z"]
     @test Dict(row) == copy(row) == Dict("a" => 3, "b" => 2)
+    same = Parquet.MapVector([0, 3], ["a", "b", "a"], [1, 2, 3])[1]
+    changed = Parquet.MapVector([0, 3], ["a", "b", "a"], [0, 2, 3])[1]
+    @test row == same && same == row && isequal(row, same)
+    @test hash(row) == hash(same) && length(Set((row, same))) == 1
+    @test row != changed && !isequal(changed, row)
+    repeated = Parquet.MapVector([0, 2], [1, 1], [1, 1])[1]
+    unique = Parquet.MapVector([0, 2], [2, 1], [2, 1])[1]
+    for other in (unique, Dict(unique))
+        @test repeated != other && other != repeated
+        @test !isequal(repeated, other) && !isequal(other, repeated)
+    end
+    ordered = Parquet.MapVector([0, 2], [1, 2], [1, 2])[1]
+    @test unique == ordered == Dict(ordered) && isequal(unique, ordered)
+    @test hash(unique) == hash(ordered) == hash(Dict(ordered))
+    nullable = Parquet.MapVector([0, 2], [1, 1], [1, missing])[1]
+    @test ismissing(nullable == nullable) && isequal(nullable, nullable)
     @test column[2] === missing
     @test isempty(column[3]) && column[3] == Dict{String,Int}()
     @test !isempty(row) && length(column[3]) == 0
