@@ -1,0 +1,10 @@
+Parquet.jl includes the Apache Parquet format IDL at `thrift/parquet.thrift`.
+The IDL is licensed under the Apache License, Version 2.0 (see `thrift/LICENSE`).
+It is pinned from apache/parquet-format commit
+`c47e2a66e88943fc46fde1b028a9432f14fdf5c0` (format 2.13.0).
+
+Apache Parquet Format
+Copyright 2014 The Apache Software Foundation
+
+This product includes software developed at
+The Apache Software Foundation (http://www.apache.org/).
