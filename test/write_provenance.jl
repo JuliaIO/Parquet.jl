@@ -24,21 +24,6 @@ function wpmetadata(bytes::AbstractVector{UInt8})
     return WPTH.decode(copy(footer.bytes), WPMD.FileMetaData)
 end
 
-function wprewritefooter(bytes::Vector{UInt8}, metadata::WPMD.FileMetaData)
-    file = Parquet.File(bytes)
-    offset = try
-        file.footer.offset
-    finally
-        close(file)
-    end
-    output = copy(bytes[1:Int(offset)])
-    footer = WPTH.encode(metadata)
-    append!(output, footer)
-    Parquet._writelittle!(output, UInt32(length(footer)))
-    append!(output, Parquet.PARQUET_MAGIC)
-    return output
-end
-
 function wprawi32(id::Integer, value::Integer)
     writer = WPTH.Writer()
     WPTH.writei32!(writer, Int32(value))

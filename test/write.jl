@@ -320,6 +320,31 @@ end
         encoding=(unknown=:plain,))
 end
 
+function wprewritefooter(bytes::Vector{UInt8}, metadata::Parquet.Metadata.FileMetaData)
+    file = Parquet.File(bytes)
+    offset = try
+        file.footer.offset
+    finally
+        close(file)
+    end
+    output = copy(bytes[1:Int(offset)])
+    footer = Parquet.Thrift.encode(metadata)
+    append!(output, footer)
+    Parquet._writelittle!(output, UInt32(length(footer)))
+    append!(output, Parquet.PARQUET_MAGIC)
+    return output
+end
+
+# The reference files have a fixed producer string. Verify the actual version and
+# a byte-exact footer round trip, then normalize only created_by for the comparison.
+function writerfixturehash(bytes)
+    metadata = Parquet.metadata(bytes)
+    @test metadata.created_by == "Parquet.jl version $(pkgversion(Parquet))"
+    @test wprewritefooter(bytes, metadata) == bytes
+    reference = Parquet._withfields(metadata; created_by="Parquet.jl version 1.0.0-DEV")
+    return bytes2hex(sha256(wprewritefooter(bytes, reference)))
+end
+
 @testset "writer output is deterministic with row-group offsets" begin
     mixed = (id=collect(1:50_000), label=["v$(index % 97)" for index in 1:50_000],
         lists=[[index, index + 1] for index in 1:50_000])
@@ -332,21 +357,21 @@ end
         id=Int32[1, 2, 3],
         label=Union{Missing,String}["a", missing, "b"],
     )
-    @test bytes2hex(sha256(Parquet._encodefile(flat; statistics=false))) ==
+    @test writerfixturehash(Parquet._encodefile(flat; statistics=false)) ==
         "14fdceb9fad03da64d4b2206d079d7efd171af4c4fc62c538dce5cb1bcf99cd3"
-    @test bytes2hex(sha256(Parquet._encodefile(flat; pageindex=false,
-        statistics=false))) ==
+    @test writerfixturehash(Parquet._encodefile(flat; pageindex=false,
+        statistics=false)) ==
         "032042c3748fcdf2d11c18d7a8562af83a4052d8a7a712f89d425660df5c00f9"
     dictionary = (
         id=fill(Int64(7), 64),
         flag=Union{Missing,Bool}[isodd(index) ? true : missing for index in 1:64],
     )
-    @test bytes2hex(sha256(Parquet._encodefile(dictionary;
-        pageversion=:v2, dictionary=true, statistics=false))) ==
+    @test writerfixturehash(Parquet._encodefile(dictionary;
+        pageversion=:v2, dictionary=true, statistics=false)) ==
         "4cd005cfc828c588f480223577f1f1661b3893450c357e124167a4f152ba838a"
-    @test bytes2hex(sha256(Parquet._encodefile(dictionary;
+    @test writerfixturehash(Parquet._encodefile(dictionary;
         pageversion=:v2, dictionary=true, pageindex=false,
-        statistics=false))) ==
+        statistics=false)) ==
         "3f9d893a6cab868b29d9aee0b5df01ce5fe1a588bfe2aa9acd9c3f3c3bc23acf"
     lists = (
         days=Union{Missing,Vector{Union{Missing,Date}}}[
@@ -355,12 +380,12 @@ end
             Union{Missing,Date}[Date(2020, 1, 2), missing],
         ],
     )
-    @test bytes2hex(sha256(Parquet._encodefile(lists;
-        pageversion=:v2, encoding=:plain, statistics=false))) ==
+    @test writerfixturehash(Parquet._encodefile(lists;
+        pageversion=:v2, encoding=:plain, statistics=false)) ==
         "241204dec72d9bcb40e3550299a3ea894905d76e21325bee4ef1e8257c3a7e68"
-    @test bytes2hex(sha256(Parquet._encodefile(lists;
+    @test writerfixturehash(Parquet._encodefile(lists;
         pageversion=:v2, encoding=:plain, pageindex=false,
-        statistics=false))) ==
+        statistics=false)) ==
         "c55942e04f3ec885599b55b142a384de3e5355e1fd1ab26b0ed16c1b4e37fdb0"
 end
 
