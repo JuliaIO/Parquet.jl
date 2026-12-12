@@ -1192,7 +1192,9 @@ end
     @test_throws "row 2 adds column \"b\"" Parquet.write(IOBuffer(), reverse(rows))
     complete = [Dict("a" => 1, "b" => missing), Dict("a" => 3, "b" => 4)]
     table = Parquet.Table(take!(Parquet.write(IOBuffer(), complete)))
-    @test isequal(Tables.columntable(table), (a=[1, 3], b=[missing, 4]))
+    @test collect(Tables.columnnames(table)) == Tables.columnnames(first(complete))
+    @test table.a == [1, 3]
+    @test isequal(table.b, [missing, 4])
 end
 
 @testset "row sources are checked in one pass before output" begin

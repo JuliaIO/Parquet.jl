@@ -1,5 +1,4 @@
 using Dates
-using SHA
 using UUIDs
 import Tables
 
@@ -384,7 +383,7 @@ end
     input = (id=Int32[1, 2, 3],
         label=Union{Missing,String}["a", missing, "b"])
     disabled = Parquet._encodefile(input; statistics=false)
-    @test bytes2hex(sha256(disabled)) ==
+    @test writerfixturehash(disabled) ==
         "14fdceb9fad03da64d4b2206d079d7efd171af4c4fc62c538dce5cb1bcf99cd3"
     metadata = wsmetadata(disabled)
     @test metadata.column_orders === nothing
