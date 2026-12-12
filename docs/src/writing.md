@@ -22,7 +22,8 @@ A regular-file path is written to a temporary file in the same directory and mov
 over the path at the end, so a failed write leaves an existing file intact. A process
 killed mid-write leaves that temporary file, `.parquet-<id>.partial`, beside the intact
 target; dataset readers skip it as a dot-file. Device and
-pipe paths are written in place. An `IO` is left open.
+pipe paths are written in place. An `IO` is left open. If the stream accepts only
+part of a write, the writer raises an `IOError`. Discard any partial output.
 With FilePathsBase.jl loaded, local `SystemPath` objects work with `Parquet.write` and
 `Parquet.Writer`, including partitioned output, and keep the same atomic replacement.
 

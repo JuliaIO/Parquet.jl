@@ -196,6 +196,31 @@ end
     end
 end
 
+@testset "writers reject incomplete output" begin
+    table = (v=fill("repeated", 256),)
+    options = (; bloomfilter=true, ntasks=1)
+    bytes = take!(Parquet.write(IOBuffer(), table; options...))
+    n = length(bytes)
+    chunk = only(only(wrmetadata(bytes).row_groups).columns)
+    meta = chunk.meta_data
+    # The header, dictionary, data, bloom filter, indexes, footer, length and trailer.
+    for capacity in (2, meta.dictionary_page_offset + 1, meta.data_page_offset + 1,
+            meta.bloom_filter_offset + 1, chunk.column_index_offset + 1,
+            chunk.offset_index_offset + 1, n - 9, n - 6, n - 1)
+        io = IOBuffer(maxsize=capacity)
+        writer = Parquet.Writer(io; nullable=false, options...)
+        @test_throws Base.IOError begin
+            Parquet.write(writer, table)
+            close(writer)
+        end
+        @test writer.closed && isopen(io)
+        @test position(io) == capacity
+        @test_throws "closed" Parquet.write(writer, table)
+    end
+    @test_throws Base.IOError Parquet.write(IOBuffer(maxsize=n - 1), table; options...)
+    @test take!(Parquet.write(IOBuffer(maxsize=n), table; options...)) == bytes
+end
+
 @testset "abandoned and failed writers discard temporary files" begin
     mktempdir() do directory
         path = joinpath(directory, "out.parquet")

@@ -962,13 +962,22 @@ end
         "$(names)"))
 end
 
+# An IO can accept part of a write without throwing (for example, a full IOBuffer).
+# Offsets in the footer are valid only if the sink accepted every byte.
+function _writebytes(io::IO, data::Union{Vector{UInt8},UInt32})
+    written = Base.write(io, data)
+    written == sizeof(data) || throw(Base.IOError(
+        "Parquet output accepted $written of $(sizeof(data)) bytes", Base.UV_EIO))
+    return
+end
+
 # Bloom filters follow their row group's column chunks (parquet-format BloomFilter.md
 # allows them between row groups), rather than remaining until the footer is written.
 function _writeblooms!(writer::Writer, records::Vector{_ChunkRecord})
     for (index, record) in enumerate(records)
         isempty(record.bloom) && continue
         offset = writer.offset
-        Base.write(writer.io, record.bloom)
+        _writebytes(writer.io, record.bloom)
         writer.offset += length(record.bloom)
         records[index] = _ChunkRecord(_withbloom(record.meta, offset,
             Int32(length(record.bloom))), record.columnindex, record.offsetindex, UInt8[])
@@ -983,7 +992,7 @@ _withbloom(meta::Metadata.ColumnMetaData, offset::Int64, length::Int32) =
 
 function _writemagic!(writer::Writer)
     iszero(writer.offset) || return
-    Base.write(writer.io, PARQUET_MAGIC)
+    _writebytes(writer.io, PARQUET_MAGIC)
     writer.offset = length(PARQUET_MAGIC)
     return
 end
@@ -993,8 +1002,8 @@ function _writechunk!(writer::Writer, leaf::_LeafSpec, chunk::_EncodedChunk,
     _writemagic!(writer)
     start = writer.offset
     io = writer.io
-    isempty(chunk.dictionary) || Base.write(io, chunk.dictionary)
-    Base.write(io, chunk.data)
+    isempty(chunk.dictionary) || _writebytes(io, chunk.dictionary)
+    _writebytes(io, chunk.data)
     dataoffset = start + length(chunk.dictionary)
     writer.offset = dataoffset + length(chunk.data)
     meta = Metadata.ColumnMetaData(
@@ -1100,9 +1109,9 @@ function _finishfile!(writer::Writer)
     )
     footer = _writeencodefooter(metadata, limits)
     io = writer.io
-    Base.write(io, footer)
-    Base.write(io, htol(UInt32(length(footer))))
-    Base.write(io, PARQUET_MAGIC)
+    _writebytes(io, footer)
+    _writebytes(io, htol(UInt32(length(footer))))
+    _writebytes(io, PARQUET_MAGIC)
     writer.offset += length(footer) + 4 + length(PARQUET_MAGIC)
     return
 end
@@ -1135,7 +1144,7 @@ function _writeindex!(writer::Writer, index, limits::Limits)
     length(bytes) <= typemax(Int32) || throw(LimitError(:page_index_bytes,
         Int64(length(bytes)), Int64(typemax(Int32))))
     offset = writer.offset
-    Base.write(writer.io, bytes)
+    _writebytes(writer.io, bytes)
     writer.offset += length(bytes)
     return offset, Int32(length(bytes))
 end
@@ -1241,7 +1250,8 @@ A regular-file path sink is written to a temporary file beside the file it repla
 renamed over it at the end, so a failed write leaves an existing file intact. An existing
 file keeps its permissions, a symlink is written through, a read-only file is refused,
 and a directory is an error (pass `partitionby` to write a dataset into it). Device and
-pipe paths are written in place.
+pipe paths are written in place. An `IO` stays open. An incomplete write raises an
+`IOError` and can leave partial output on the stream.
 
 Keywords and defaults (pyarrow's, except `pageindex`, which is on):
 
