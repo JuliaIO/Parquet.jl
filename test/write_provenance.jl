@@ -249,7 +249,7 @@ end
         @test wpschemaequal(wpmetadata(output).schema, expected)
     end
     io = IOBuffer()
-    Parquet.write(io, table; pageversion=:v2, codec=:zstd)
+    Parquet.write(io, table; pageversion=:v2, compress=:zstd)
     @test wpschemaequal(wpmetadata(take!(io)).schema, expected)
 end
 

@@ -159,16 +159,16 @@ end
 
 function n5productionencodedbytes(table, pageversion::Symbol;
         codec::Symbol=:uncompressed)
-    options = (; checksum=false, dictionary=false, codec=codec,
+    options = (; checksum=false, dictionary=false,
         pageversion=pageversion, encoding=:plain, rowgroupsize=nothing,
         pagesize=nothing, pageindex=false, statistics=false)
-    privatefirst = Parquet._encodefile(table; options...)
-    privatesecond = Parquet._encodefile(table; options...)
+    privatefirst = Parquet._encodefile(table; codec=codec, options...)
+    privatesecond = Parquet._encodefile(table; codec=codec, options...)
     firstio = IOBuffer()
-    Parquet.write(firstio, table; options...)
+    Parquet.write(firstio, table; compress=codec, options...)
     publicfirst = take!(firstio)
     secondio = IOBuffer()
-    Parquet.write(secondio, table; options...)
+    Parquet.write(secondio, table; compress=codec, options...)
     publicsecond = take!(secondio)
     return (; privatefirst, privatesecond, publicfirst, publicsecond)
 end

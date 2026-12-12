@@ -21,6 +21,33 @@ with a deprecation warning and will be removed in 2.0. `read_parquet` still take
 | `is_par_file(path)` | none; `Parquet.File(path)` throws `Parquet.FormatError` for a file that is not Parquet |
 | `Parquet.use_mmap(false)` | none; `Parquet.Table` reads a path and releases it before returning |
 
+## Datasets and filters
+
+In 0.8, a dataset's `filter` function selected file paths. In 1.0, `filter` takes a
+Tables.jl expression and selects rows. Use a glob pattern or pass a vector of paths
+to select files before opening the dataset.
+
+```@example migration
+using Parquet
+lake = mktempdir()
+Parquet.write(lake, (id=1:3, year=[2024, 2025, 2025]); partitionby=:year)
+paths = [joinpath(lake, "year=2025", "part-0.parquet")]
+Parquet.Table(paths).id
+```
+
+To read a partition using its values, filter on the Hive column. The dataset reads
+all file footers to establish the schema. It can skip data in other partitions.
+
+```@example migration
+Parquet.Table(lake; filter=Parquet.colcmp(==, Parquet.col(:year), 2025)).id
+```
+
+Dataset directories need at least one data file. Names beginning with `_` or `.`,
+including `_metadata` and `_common_metadata`, are skipped. If a filter excludes
+every file, the result still has typed, empty columns. Hive keys now supply partition
+columns automatically. To supply other generated columns, add them to the result
+in your sink. See [Datasets](@ref) for the type and path rules.
+
 ## Writing changes
 
 - `Parquet.write` returns the sink and writes any Tables.jl table: every type in the
@@ -41,6 +68,9 @@ with a deprecation warning and will be removed in 2.0. `read_parquet` still take
 - Strings read as `DataStrings.DataString`, timestamps as `Durations.Timestamp{P}` or
   `Durations.ZonedTimestamp{P,Z}`, INT96 as `Durations.Timestamp{Nanosecond}`, decimals as
   `DataDecimals.Decimal`, and INTERVAL as `Durations.Duration`.
+- Logical types are decoded automatically. For `String` columns, pass
+  `stringtype=String`. For other custom conversions previously made with
+  `map_logical_types`, convert the resulting columns in your sink.
 - Lists read as `AbstractVector` rows, structs as `NamedTuple` rows, and maps as
   read-only `AbstractDict` rows that keep the file's entry order (`row[key]` looks a key
   up; `Dict(row)` copies the row into a dictionary).

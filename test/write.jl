@@ -99,8 +99,8 @@ end
     )
     @test all(Parquet._flatwritable, values(table))
     encode(source, options) = (io = IOBuffer(); Parquet.write(io, source; options...); take!(io))
-    for options in ((;), (pageversion=:v2, codec=:zstd, dictionary=true, pagesize=16,
-            rowgroupsize=1), (statistics=false, pageindex=false, codec=:snappy,
+    for options in ((;), (pageversion=:v2, compress=:zstd, dictionary=true, pagesize=16,
+            rowgroupsize=1), (statistics=false, pageindex=false, compress=:snappy,
             encoding=(i32=:delta_binary_packed, f64=:byte_stream_split, s=:delta_byte_array)))
         columns = Base.structdiff(table, (enum=nothing,))
         @test encode(columns, options) == encode(Tables.rowtable(columns), options)
@@ -383,7 +383,7 @@ end
     metadata = Parquet.Thrift.decode(copy(file.footer.bytes), Parquet.Metadata.FileMetaData)
     @test metadata.version == 1
     @test metadata.num_rows == 3
-    @test metadata.created_by == "Parquet.jl version 1.0.0-DEV"
+    @test metadata.created_by == "Parquet.jl version $(pkgversion(Parquet))"
     @test length(metadata.row_groups) == 1
     @test length(metadata.schema) == 9
     @test [element.name for element in metadata.schema[2:end]] == collect(String.(keys(table)))
@@ -696,7 +696,7 @@ end
     close(emptytable)
 
     io = IOBuffer()
-    Parquet.write(io, input; codec=:gzip, pageversion="V2")
+    Parquet.write(io, input; compress=:gzip, pageversion="V2")
     @test Parquet.Tables.columns(Parquet.Table(take!(io))).required == input.required
     @test_throws ArgumentError Parquet._encodefile(input; pageversion=:v3)
     @test_throws ArgumentError Parquet._encodefile(input; pageversion=2)

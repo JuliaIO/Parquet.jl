@@ -1,8 +1,11 @@
 # Parquet.jl
 
 Parquet.jl is a pure-Julia reader and writer for the Apache Parquet columnar file
-format. Files read as Tables.jl columns and any Tables.jl table writes. The public API
-is small and namespaced: nothing but the deprecated 0.8 names is exported.
+format. It reads files as Tables.jl columns and writes Tables.jl tables. Call functions
+through the `Parquet` namespace. Only the two deprecated 0.8 functions are exported.
+
+Version 1.0 requires Julia 1.10 or later. Install it from the Julia package prompt
+with `add Parquet`. If you use 0.8, start with [Migrating from 0.8](@ref).
 
 ## Quick start
 

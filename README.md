@@ -4,6 +4,10 @@ A pure-Julia reader and writer for [Apache Parquet](https://parquet.apache.org/)
 Files read as Tables.jl columns and any Tables.jl table writes, so it works with
 DataFrames.jl, CSV.jl, Arrow.jl, and the rest of the ecosystem.
 
+Parquet 1.0 requires Julia 1.10 or later. Install with `import Pkg; Pkg.add("Parquet")`.
+If you're upgrading from 0.8, see the [migration guide](docs/src/migration.md)
+and [release notes](CHANGELOG.md) for API and type changes.
+
 ```julia
 using Parquet, DataFrames
 
@@ -22,7 +26,7 @@ Parquet.Table(lake)                                    # every file below a dire
 - Reads the files pyarrow, Polars, DuckDB, Spark, and parquet-java write: nested lists,
   structs, and maps with nulls at any level, decimals, timestamps with time zones,
   INT96, Data Page V1 and V2, and the common dictionary, delta, and byte-stream-split
-  encodings. [Format support and limits](https://JuliaIO.github.io/Parquet.jl/dev/limits/)
+  encodings. [Format support and limits](docs/src/limits.md)
   lists unsupported features.
 - Reads only what a read needs: the selected columns, and the row groups and pages that
   statistics, page indexes, bloom filters, and dictionaries do not rule out, on several

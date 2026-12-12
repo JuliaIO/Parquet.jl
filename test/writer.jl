@@ -379,8 +379,8 @@ end
 @testset "deprecated write keyword names" begin
     table = (value=[1, 2, 3],)
     @test (@test_deprecated Parquet.write(IOBuffer(), table; codec=:zstd)) isa IOBuffer
-    @test wrmetadata(take!(Parquet.write(IOBuffer(), table; codec=:zstd,
-        compressionlevel=5))).row_groups[1].columns[1].meta_data.codec ==
+    io = @test_deprecated Parquet.write(IOBuffer(), table; compress=:zstd, compressionlevel=5)
+    @test wrmetadata(take!(io)).row_groups[1].columns[1].meta_data.codec ==
         WRMD.CompressionCodec.ZSTD
 end
 
