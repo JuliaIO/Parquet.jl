@@ -1,9 +1,9 @@
-using PrecompileTools: @compile_workload, @setup_workload
+import PrecompileTools
 
 # Writes and reads small tables of the common shapes through the public API, from a
 # path and from bytes, so first use in a fresh session skips most compilation. Values
 # repeat so that dictionary-encoded pages, which most producers write, are exercised.
-@setup_workload begin
+PrecompileTools.@setup_workload begin
     rows = 64
     cycle(values) = [values[mod1(i, length(values))] for i in 1:rows]
     nullable(values) = Union{Missing,eltype(values)}[isodd(i) ? missing : values[i]
@@ -64,7 +64,7 @@ using PrecompileTools: @compile_workload, @setup_workload
     options = ((;), (compress=:zstd,), (compress=nothing, dictionary=false),
         (pageversion=:v2,))
     dir = mktempdir()
-    @compile_workload begin
+    PrecompileTools.@compile_workload begin
         for table in (scalars, optional, mixed), option in options
             bytes = take!(write(IOBuffer(), table; option...))
             readback = Table(bytes)
