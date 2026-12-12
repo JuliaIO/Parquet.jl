@@ -406,7 +406,7 @@ function _datasetfile(input, path, partitions::Vector{Any}, stringtype::Type, in
         _rethrowfor(err, path)
     end
     try
-        schema = Tables.schema(file)
+        table = _readtable(file, 1:0, _ByteBudget(file.plan.limits))
         metadata = file.metadata
         elements = metadata.schema
         subtrees = Vector{Metadata.SchemaElement}[]
@@ -417,8 +417,8 @@ function _datasetfile(input, path, partitions::Vector{Any}, stringtype::Type, in
             index = last + 1
         end
         footer = file.footer
-        return _DatasetFile(input, path, footer, metadata,
-            collect(Symbol, schema.names), collect(Type, schema.types), subtrees,
+        return _DatasetFile(input, path, footer, metadata, copy(_tablenames(table)),
+            Type[_eltypeof(column) for column in _tablecolumns(table)], subtrees,
             file.plan.colmetadata, partitions)
     catch err
         _rethrowfor(err, path)
@@ -619,8 +619,9 @@ function _datasettable(ds::Dataset, file::_DatasetFile, table::Table,
         column = if ds.partition[index] > 0
             _constantcolumn(T, file.partitions[ds.partition[index]], rows, budget)
         elseif ds.names[index] in file.columns
-            _datasetcolumn(T, Tables.getcolumn(table, ds.names[index]), ds.names[index],
-                file, budget)
+            # Behind `_barrier`: compiled for the column's concrete type only.
+            _barrier(_datasetcolumn, T, Tables.getcolumn(table, ds.names[index]),
+                ds.names[index], file, budget)
         else
             _constantcolumn(T, missing, rows, budget)
         end
@@ -791,18 +792,19 @@ function _vcatcolumns(pieces::Vector{AbstractVector}, budget::_ByteBudget)
         starts = Int[]
         chunks = Vector{Vector{UInt8}}[]
         for piece in pieces
+            piece = piece::Union{DataStrings.StringVector,DataStrings.BytesVector}
             push!(starts, length(payloads))
             append!(payloads, piece.payloads)
             push!(chunks, piece.buffers)
         end
         column = _rebasepayloads!(payloads, chunks, starts)
-        T = eltype(first(pieces))
+        T = _eltypeof(first(pieces))
         V = first(pieces) isa DataStrings.StringVector ? DataStrings.StringVector{T} :
             DataStrings.BytesVector{T}
         return V(payloads, column, Val(:trusted))
     end
-    _chargearray!(budget, eltype(first(pieces)), sum(length, pieces))
-    return reduce(vcat, pieces)
+    _chargearray!(budget, _eltypeof(first(pieces)), sum(length, pieces))
+    return _barrier(reduce, vcat, pieces)
 end
 
 # Rebases the buffer indices of payloads whose pieces start at `starts` onto the
