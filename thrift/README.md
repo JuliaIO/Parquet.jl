@@ -4,7 +4,7 @@
 [apache/parquet-format](https://github.com/apache/parquet-format) release 2.13.0,
 peeled source commit `c47e2a66e88943fc46fde1b028a9432f14fdf5c0`
 (`src/main/thrift/parquet.thrift`, git blob `fe259d61bc470ade78bad48f5223a82598b91b59`).
-It is licensed under the Apache License 2.0; the license header is preserved in the file.
+See the [Apache License 2.0](LICENSE) and [upstream attribution](../NOTICE).
 
 `generate.jl` is a pure-Julia generator that turns the IDL into
 `src/metadata/parquet.jl`, the immutable `Parquet.Metadata` structs decoded and encoded

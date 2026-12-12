@@ -42,4 +42,6 @@ datasets, writing, the type mapping, limits and errors, and migrating from 0.8.
 
 ## License
 
-Parquet.jl is available under the MIT license.
+Parquet.jl is available under the [MIT license](LICENSE.md). The vendored Apache
+Parquet format definition uses the [Apache License 2.0](thrift/LICENSE).
+See [NOTICE](NOTICE) for attribution.
