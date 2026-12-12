@@ -1283,11 +1283,13 @@ Keywords and defaults (pyarrow's, except `pageindex`, which is on):
 - `partitionby`: column names; `sink` is then a directory that gets a Hive-style dataset
   (`sink/year=2024/month=1/part-0.parquet`), with one file per distinct key holding that
   key's rows without the key columns. Keys are integers, floats, Bools, `Date`s,
-  timestamps, or strings, written and percent-encoded as pyarrow does; `missing` is
+  timestamps, or strings. Values are percent-encoded as in pyarrow. On Windows a
+  final period is also escaped. The value `missing` is
   `__HIVE_DEFAULT_PARTITION__`, and an empty string is an empty value (`key=`) that
-  reads back as `""`. A non-empty `sink` is an error unless `existing=:delete_matching`,
-  which first deletes the partitions the write produces and keeps the others. Each input
-  partition adds row groups to its keys' files; at most 128 files are open at once, so a
+  reads back as `""`. Directory names must be distinct on the target filesystem.
+  A non-empty `sink` is an error unless `existing=:delete_matching`, which deletes
+  each matching partition directory before writing it and keeps the others. Each input
+  partition adds row groups to its keys' files. At most 128 files are open at once, so a
   key may continue in `part-1.parquet` and so on. Files appear complete or not at all,
   but a failed write can leave some written.
 

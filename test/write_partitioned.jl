@@ -64,6 +64,50 @@ end
     end
 end
 
+@testset "Hive partition spellings identify distinct directories" begin
+    mktempdir() do directory
+        # Check the target volume, since case sensitivity varies on the same OS.
+        mkdir(joinpath(directory, "Gold"))
+        distinct = !isdir(joinpath(directory, "gold"))
+        rows = (id=[1, 2], k=["Gold", "gold"], n=[1, 2])
+        parts = Tables.partitioner([(id=[1], k=["Gold"]), (id=[2], k=["gold"])])
+        for (name, input, keys) in (("single", rows, :k), ("nested", rows, [:k, :n]),
+                ("stream", parts, :k))
+            root = joinpath(directory, name)
+            if distinct
+                Parquet.write(root, input; partitionby=keys)
+                table = Parquet.Table(root)
+                @test table.k[sortperm(table.id)] == rows.k
+            else
+                @test_throws "same directory" Parquet.write(root, input; partitionby=keys)
+                @test isempty(wpfiles(root))
+            end
+        end
+        root = joinpath(directory, "replacement")
+        Parquet.write(root, (id=[1], k=["Gold"]); partitionby=:k)
+        firstfile = joinpath(root, "k=Gold", "part-0.parquet")
+        original = read(firstfile)
+        if distinct
+            Parquet.write(root, (id=[2], k=["gold"]); partitionby=:k, existing=:delete_matching)
+            @test sort(collect(Parquet.Table(root).id)) == [1, 2]
+        else
+            @test_throws "same directory" Parquet.write(root, (id=[2], k=["gold"]);
+                partitionby=:k, existing=:delete_matching)
+        end
+        @test read(firstfile) == original
+        file = joinpath(root, "k=other")
+        write(file, "keep")
+        @test_throws "not a directory" Parquet.write(root, (id=[3], k=["other"]);
+            partitionby=:k, existing=:delete_matching)
+        @test read(file, String) == "keep"
+        dots = joinpath(directory, "dots")
+        values = ["name", "name.", "name..", "."]
+        Parquet.write(dots, (id=1:4, k=values); partitionby=:k)
+        table = Parquet.Table(dots)
+        @test table.k[sortperm(table.id)] == values
+    end
+end
+
 @testset "partitioned writes validate all column lengths before replacement" begin
     mktempdir() do directory
         Parquet.write(directory, (k=[1], value=[10]); partitionby=:k)

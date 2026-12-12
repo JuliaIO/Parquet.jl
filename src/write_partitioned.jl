@@ -60,6 +60,8 @@ function _hivecomponent(name::String, value)
     value !== missing && text == _HIVE_NULL && throw(ArgumentError(
         "partition column $(repr(name)) holds the reserved Hive null value " *
         repr(_HIVE_NULL) * "; replace that value before partitioning"))
+    # Windows strips trailing periods from ordinary directory names.
+    Sys.iswindows() && endswith(text, '.') && (text = chop(text) * "%2E")
     return _hivekey(name) * "=" * text
 end
 
@@ -86,24 +88,46 @@ mutable struct _PartitionedWrite
     writers::Dict{String,Writer}
     opened::Vector{String}
     files::Dict{String,Int}
+    entries::Dict{String,Set{String}}
     # The first file's writer: every later file takes its schema and metadata, so all
     # files of the dataset have the same columns and types.
     template::Union{Nothing,Writer}
 end
 
+# A partition's values live only in its directory names. On a case-insensitive
+# volume even a shared parent with different spelling would change those values.
+# Check each existing component before replacing anything. Cache the spelling of
+# siblings so replacing many partitions scans each parent at most once.
+function _partitionpath!(state::_PartitionedWrite, directory::String)
+    path = state.root
+    for component in split(directory, '/')
+        parent = path
+        path = joinpath(parent, component)
+        islink(path) && throw(ArgumentError("partition output $(repr(path)) is a " *
+            "symbolic link; remove it before writing into this dataset"))
+        if ispath(path)
+            isdir(path) || throw(ArgumentError(
+                "partition output $(repr(path)) is not a directory"))
+            names = get!(state.entries, parent) do
+                Set(readdir(parent; sort=false))
+            end
+            component in names || throw(ArgumentError("partition output $(repr(path)) " *
+                "refers to the same directory as a different spelling on this filesystem. " *
+                "Use distinct partition names and values or a case-sensitive filesystem."))
+        elseif haskey(state.entries, parent)
+            push!(state.entries[parent], component)
+        end
+    end
+    return path
+end
+
 function _partitionwriter!(state::_PartitionedWrite, directory::String)
     writer = get(state.writers, directory, nothing)
     writer === nothing || return writer
+    full = _partitionpath!(state, directory)
     if length(state.opened) >= _MAX_OPEN_PARTITIONS
         oldest = popfirst!(state.opened)
         close(pop!(state.writers, oldest))
-    end
-    full = joinpath(state.root, directory)
-    path = state.root
-    for component in split(directory, '/')
-        path = joinpath(path, component)
-        islink(path) && throw(ArgumentError("partition output $(repr(path)) is a " *
-            "symbolic link; remove it before writing into this dataset"))
     end
     count = get(state.files, directory, 0)
     # `delete_matching` clears a partition the first time this write touches it.
@@ -153,7 +177,7 @@ Base.@nospecializeinfer function _writepartitioned(root::String, table, partitio
         colmetadata=colmetadata,
         Base.structdiff(kwargs, NamedTuple{(:metadata, :colmetadata)})...)::_WriteOptions
     state = _PartitionedWrite(root, options, existing, Dict{String,Writer}(), String[],
-        Dict{String,Int}(), nothing)
+        Dict{String,Int}(), Dict{String,Set{String}}(), nothing)
     try
         offset = 0
         for part in parts

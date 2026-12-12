@@ -135,8 +135,9 @@ Each distinct key gets one file holding its rows, without the key columns. Keys 
 integers, floats, Bools, `Date`s, timestamps, or strings; a timestamp is written as
 pyarrow writes it (`2024-01-01 12:30:00.000`, `Z` when adjusted to UTC) and, as with
 pyarrow, reads back as a string. Values are percent-encoded as pyarrow does
-(all but `A-Z a-z 0-9 - . _ ~`), and `missing` is written as
-`__HIVE_DEFAULT_PARTITION__`; a literal string with that reserved value is rejected.
+(all but `A-Z a-z 0-9 - . _ ~`). On Windows a final period is also escaped.
+The writer represents `missing` as `__HIVE_DEFAULT_PARTITION__` and rejects a
+literal string with that reserved value.
 Column names are also percent-encoded, including an initial `.` or `_` so dataset
 readers do not skip them as hidden directories. An empty string is written as an empty value (`key=`) and
 reads back as `""` in Parquet.jl, pyarrow, Polars, and DuckDB. Readers type key columns
@@ -154,7 +155,12 @@ example each `CSV.Chunks` chunk) adds row groups to its keys' files. At most 128
 are open at once, so with more keys than that a key's rows may continue in
 `part-1.parquet` and on. Each file appears complete or not at all, but a failed write
 can leave some partitions written.
-Symbolic links below the output root are rejected before a partition is replaced.
+
+The writer rejects symbolic links and ordinary files in place of partition directories.
+Partition names must match their spelling on disk. For example, on a case-insensitive
+filesystem, writing both `tier=Gold` and `tier=gold` raises an error because the two
+values would share a directory. This also applies to parent directories and to
+`existing=:delete_matching`.
 
 ## ARROW:schema
 
