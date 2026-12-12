@@ -1329,7 +1329,11 @@ function _writenullable(table, parts)
     parts isa Tuple{Any} && first(parts) === table && return nothing
     schema = Tables.schema(table)
     (schema === nothing || schema.types === nothing) && return true
-    return Dict{String,Type}(String(name) => T for (name, T) in zip(schema.names, schema.types))
+    declared = Dict{String,Type}()
+    for (name, T) in zip(schema.names, schema.types)
+        declared[String(name)] = T
+    end
+    return declared
 end
 
 # Bytes of a file written with the defaults the package tests were written against.

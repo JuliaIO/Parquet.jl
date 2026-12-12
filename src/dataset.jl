@@ -92,7 +92,7 @@ function _dataset(inputs::Vector{Any}, paths::Vector{Union{Nothing,String}}, bas
     _checkreadkeywords(unknown)
     ntasks >= 1 || throw(ArgumentError("ntasks must be at least 1, got $ntasks"))
     partitioning in (:hive, nothing) || throw(ArgumentError(
-        "partitioning must be :hive or nothing, got $(repr(partitioning))"))
+        "partitioning must be :hive or nothing, got $(_errorrepr(partitioning))"))
     request = _scanrequest(select, drop, filter, limit, offset, scan)
     _ReadOptions(; int96=int96, stringtype=stringtype)
     keys, values = partitioning === nothing ?
@@ -657,11 +657,12 @@ function _constantcolumn(T::Type, value, rows::Int, budget::_ByteBudget)
     S = Base.nonmissingtype(T)
     if S === DataStrings.DataString || S === DataStrings.DataBytes
         _chargearray!(budget, DataStrings.StringPayload, rows)
-        ismissing(value) || _charge!(budget, ncodeunits(String(value)))
         payload, buffers = if ismissing(value)
             DataStrings.PAYLOAD_MISSING, Vector{UInt8}[]
         else
-            bytes = Vector{UInt8}(codeunits(String(value)))
+            text = String(value)::String
+            _charge!(budget, ncodeunits(text))
+            bytes = Vector{UInt8}(codeunits(text))
             length(bytes) <= DataStrings.INLINE_MAX ?
                 (DataStrings.inline_payload(bytes, 1, length(bytes)), Vector{UInt8}[]) :
                 (DataStrings.view_payload(bytes, 1, length(bytes), 0, 0), [bytes])

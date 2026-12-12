@@ -526,6 +526,10 @@ end
 # The scan a read request asks for over columns `names`.
 _scanfor(request, names) = request isa Function ? request(names) : request
 
+# Rendering a Symbol can enter Julia's expression printer. Keep that work on the
+# error path so new display and array methods do not invalidate precompiled reads.
+_errorrepr(value) = _barrier(repr, value)::String
+
 # The columns `select` or `drop` (`keyword`) names among `names`: a function `(i, name) ->
 # Bool` picks them by index and name, as in CSV.jl; names, indices, and patterns must
 # each match a column.
@@ -539,7 +543,7 @@ function _selection(keyword::Symbol, selection, names)
         found = ref isa Union{Symbol,AbstractString} ? Symbol(ref) in names :
             ref isa Integer ? 1 <= ref <= length(names) :
             ref isa Regex ? any(name -> occursin(ref, String(name)), names) : true
-        found || throw(ArgumentError("$keyword names no column $(repr(ref)); the " *
+        found || throw(ArgumentError("$keyword names no column $(_errorrepr(ref)); the " *
             "columns are $(join(first(names, 20), ", "))" *
             (length(names) > 20 ? ", … ($(length(names)) in all)" : "")))
     end

@@ -387,10 +387,11 @@ end
         @test Tables.columnnames(t) == (:id, :year)
         @test t.year == [2000, 2000]
         @test Parquet.Table(dir; partitioning=nothing).year == [1999, 1998]
+        @test_throws "partitioning must be :hive or nothing, got :directory" Parquet.Dataset(
+            dir; partitioning=:directory)
     end
     @test_throws ArgumentError Parquet.Dataset(mktempdir())
     @test_throws ArgumentError Parquet.Dataset("no/such/path")
-    @test_throws ArgumentError Parquet.Dataset(mktempdir(); partitioning=:directory)
 end
 
 @testset "column metadata" begin
