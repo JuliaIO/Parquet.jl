@@ -1,8 +1,6 @@
 using Test
 
 const NTMD = Parquet.Metadata
-const NESTED_TABLE_CORPUS = get(ENV, "PARQUET_TESTING_DIR",
-    joinpath(@__DIR__, "parquet-testing"))
 const NESTED_TABLE_FIXTURES = (
     "list_columns.parquet",
     "null_list.parquet",
@@ -20,7 +18,7 @@ const NESTED_TABLE_FIXTURES = (
 )
 
 function ntfixture(name::AbstractString)
-    return joinpath(NESTED_TABLE_CORPUS, "data", name)
+    return corpuspath("data", name)
 end
 
 # The table read from `input`, with its columns as the children of one root struct.
@@ -119,7 +117,7 @@ function ntduplicaterowgroup(path::AbstractString)
 end
 
 @testset "whole-table nested Apache corpus" begin
-    datadir = joinpath(NESTED_TABLE_CORPUS, "data")
+    datadir = corpuspath("data")
     if hastestdata(datadir)
         @test all(name -> isfile(ntfixture(name)), NESTED_TABLE_FIXTURES)
 

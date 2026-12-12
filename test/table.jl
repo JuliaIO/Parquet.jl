@@ -173,8 +173,7 @@ end
 end
 
 @testset "encrypted files are refused as unsupported" begin
-    datadir = joinpath(get(ENV, "PARQUET_TESTING_DIR",
-        joinpath(@__DIR__, "parquet-testing")), "data")
+    datadir = corpuspath("data")
     files = hastestdata(datadir) ? filter(f -> endswith(f, ".parquet.encrypted"),
         readdir(datadir)) : String[]
     isdir(datadir) && @test !isempty(files)
@@ -216,8 +215,7 @@ end
 end
 
 @testset "Apache optional LIST fixture" begin
-    corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-    fixture = joinpath(corpus, "data", "list_columns.parquet")
+    fixture = corpuspath("data", "list_columns.parquet")
     if hastestdata(fixture)
         table = Parquet.Table(fixture)
         expectedintegers = Union{Missing,Vector{Union{Missing,Int64}}}[
@@ -602,9 +600,8 @@ end
 end
 
 @testset "flat Tables corpus facade" begin
-    corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-    fixture = joinpath(corpus, "data", "datapage_v1-uncompressed-checksum.parquet")
-    corrupt = joinpath(corpus, "data", "datapage_v1-corrupt-checksum.parquet")
+    fixture = corpuspath("data", "datapage_v1-uncompressed-checksum.parquet")
+    corrupt = corpuspath("data", "datapage_v1-corrupt-checksum.parquet")
     if hastestdata(fixture)
         table = Parquet.Table(fixture)
         columns = Tables.columntable(table)
@@ -620,7 +617,7 @@ end
             Parquet.Table
         @test_throws Parquet.FormatError Parquet.Table(corrupt; checksum=true,
             filter=Parquet.col(:a) > 0)
-        encrypted = joinpath(corpus, "data", "encrypt_columns_plaintext_footer.parquet.encrypted")
+        encrypted = corpuspath("data", "encrypt_columns_plaintext_footer.parquet.encrypted")
         if hastestdata(encrypted)
             error = try
                 Parquet.Table(encrypted)

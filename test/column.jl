@@ -13,10 +13,8 @@ if !isdefined(Parquet, :readcolumn)
     Base.include(Parquet, joinpath(@__DIR__, "..", "src", "column.jl"))
 end
 
-const COLUMN_CORPUS = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-
 function columncorpus(parts...)
-    return joinpath(COLUMN_CORPUS, "data", parts...)
+    return corpuspath("data", parts...)
 end
 
 function columnleaf(type; repetition=MD.FieldRepetitionType.REQUIRED, width=nothing)

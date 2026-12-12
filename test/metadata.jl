@@ -7,12 +7,6 @@ if !@isdefined(MD)
     const MD = Parquet.Metadata
 end
 
-const CORPUS_DIR = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-
-function corpuspath(parts...)
-    return joinpath(CORPUS_DIR, parts...)
-end
-
 function metabytes(f)
     w = TH.Writer()
     f(w)

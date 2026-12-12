@@ -10,7 +10,6 @@ if !isdefined(Parquet, :decompress)
     Base.include(Parquet, joinpath(@__DIR__, "..", "src", "codecs.jl"))
 end
 
-const CODEC_CORPUS = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
 const CODEC_LARGE_PAGES = get(ENV, "PARQUET_TEST_LARGE_PAGES", "0") == "1"
 const CC = MD.CompressionCodec
 const WRITABLE_CODECS = (CC.UNCOMPRESSED, CC.SNAPPY, CC.GZIP, CC.BROTLI, CC.ZSTD, CC.LZ4_RAW)
@@ -38,7 +37,7 @@ function Base.getindex(bytes::ShiftedCodecBytes, index::Int)
 end
 
 function codeccorpus(parts...)
-    return joinpath(CODEC_CORPUS, "data", parts...)
+    return corpuspath("data", parts...)
 end
 
 # Bytes with mixed entropy: runs, text, and random noise.

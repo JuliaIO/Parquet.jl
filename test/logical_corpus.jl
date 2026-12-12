@@ -3,8 +3,7 @@ using UUIDs
 import Dates, Tables
 
 @testset "Apache logical-type corpus" begin
-    corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-    data = joinpath(corpus, "data")
+    data = corpuspath("data")
     fixture = joinpath(data, "int32_decimal.parquet")
     if hastestdata(fixture)
         expecteddecimal = Parquet.DataDecimals.Decimal64{2}[
@@ -98,8 +97,7 @@ end
         element, Dates.Millisecond)
     @test_throws Parquet.FormatError Parquet._logicalvalue(element, UInt8[1, 2, 3])
 
-    corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-    data = joinpath(corpus, "data")
+    data = corpuspath("data")
     if hastestdata(joinpath(data, "int96_timestamp_order.parquet"))
         # Expected ticks are pyarrow 25's nanosecond timestamps for the same files.
         for (name, column, expected) in (

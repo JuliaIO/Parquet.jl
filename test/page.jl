@@ -10,10 +10,8 @@ if !isdefined(Parquet, :readpage)
     Base.include(Parquet, joinpath(@__DIR__, "..", "src", "page.jl"))
 end
 
-const PAGE_CORPUS = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-
 function pagecorpus(parts...)
-    return joinpath(PAGE_CORPUS, "data", parts...)
+    return corpuspath("data", parts...)
 end
 
 function pagev1header(count::Integer; encoding=MD.Encoding.PLAIN, levelencoding=MD.Encoding.RLE)

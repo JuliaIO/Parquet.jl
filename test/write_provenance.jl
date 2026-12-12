@@ -4,11 +4,9 @@ import Tables
 
 const WPMD = Parquet.Metadata
 const WPTH = Parquet.Thrift
-const WRITE_PROVENANCE_CORPUS = get(ENV, "PARQUET_TESTING_DIR",
-    joinpath(@__DIR__, "parquet-testing"))
 
 function wpfixture(name::AbstractString)
-    return joinpath(WRITE_PROVENANCE_CORPUS, "data", name)
+    return corpuspath("data", name)
 end
 
 function wpreplace(value; replacements...)

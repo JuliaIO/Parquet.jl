@@ -7,10 +7,8 @@ if !@isdefined(MD)
     const MD = Parquet.Metadata
 end
 
-const DELTA_CORPUS = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-
 function deltacorpus(parts...)
-    return joinpath(DELTA_CORPUS, "data", parts...)
+    return corpuspath("data", parts...)
 end
 
 function deltauleb!(output::Vector{UInt8}, value::Integer)

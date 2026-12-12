@@ -170,8 +170,7 @@ end
 end
 
 @testset "official corpus schemas" begin
-    corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-    datadir = joinpath(corpus, "data")
+    datadir = corpuspath("data")
     if hastestdata(datadir)
         count = 0
         for name in sort(readdir(datadir))

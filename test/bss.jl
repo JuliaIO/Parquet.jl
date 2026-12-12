@@ -7,10 +7,8 @@ if !@isdefined(MD)
     const MD = Parquet.Metadata
 end
 
-const BSS_CORPUS = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-
 function bsscorpus(parts...)
-    return joinpath(BSS_CORPUS, "data", parts...)
+    return corpuspath("data", parts...)
 end
 
 function bssbits(values::AbstractVector{T}) where {T}

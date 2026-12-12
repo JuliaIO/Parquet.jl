@@ -1,6 +1,7 @@
 using Parquet
 using Test
 import Dates
+include("corpus.jl")
 
 # The Durations value of a Parquet TIMESTAMP holding `ticks` units since 1970.
 function pqstamp(ticks::Integer, unit::Symbol, adjusted::Bool)

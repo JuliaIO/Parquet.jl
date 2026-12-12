@@ -4,9 +4,6 @@ using PooledArrays
 
 const BLMD = Parquet.Metadata
 
-blcorpus(parts...) = joinpath(get(ENV, "PARQUET_TESTING_DIR",
-    joinpath(@__DIR__, "parquet-testing")), parts...)
-
 function blmetadata(bytes::Vector{UInt8})
     file = Parquet.File(bytes)
     try
@@ -35,7 +32,7 @@ blhas(words, value) = Parquet._bloomcontains(words, Parquet._bloomhash(value))
         @test Parquet._xxhash64(value) == Parquet._xxhash64(collect(reinterpret(UInt8, [value])))
     end
     # parquet-mr's 1024-byte filter of "hello", "parquet", "bloom", and "filter".
-    reference = read(blcorpus("data", "bloom_filter.xxhash.bin"))
+    reference = read(corpuspath("data", "bloom_filter.xxhash.bin"))
     words = zeros(UInt32, 256)
     inserted = ("hello", "parquet", "bloom", "filter")
     foreach(value -> Parquet._bloominsert!(words, Parquet._bloomhash(value)), inserted)
@@ -50,7 +47,7 @@ blhas(words, value) = Parquet._bloomcontains(words, Parquet._bloomhash(value))
 end
 
 @testset "a parquet-mr file's bloom filter holds its column's values" begin
-    bytes = read(blcorpus("data", "data_index_bloom_encoding_stats.parquet"))
+    bytes = read(corpuspath("data", "data_index_bloom_encoding_stats.parquet"))
     meta = blmetadata(bytes).row_groups[1].columns[1].meta_data
     words = blwords(bytes, meta)
     table = Parquet.Table(bytes)

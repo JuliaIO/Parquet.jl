@@ -1,0 +1,7 @@
+[parquet_testing]
+git-tree-sha1 = "a6c5871e65449f3c0fa83dc970485815a44c0af8"
+lazy = true
+
+    [[parquet_testing.download]]
+    url = "https://codeload.github.com/apache/parquet-testing/tar.gz/09f3cdbde45302f0f0c689c950e465e98a9df960"
+    sha256 = "272a0e114deca6580a16c160a0c22cf1b24b4ce6c4e06ebb6a018a0c38f51aee"

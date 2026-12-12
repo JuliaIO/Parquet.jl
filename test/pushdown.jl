@@ -592,18 +592,16 @@ end
         @test read(Parquet.isnull(Parquet.col(:samples))) == [4]
     end
     @test Parquet.Table(lake; filter=Parquet.colcmp(==, Parquet.col(:zone), :B)).id == [2, 4]
-    corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-    legacy = joinpath(corpus, "data", "repeated_primitive_no_list.parquet")
-    isfile(legacy) && @test_throws "column Int32_list is a list column" Parquet.Table(legacy;
+    legacy = corpuspath("data", "repeated_primitive_no_list.parquet")
+    @test_throws "column Int32_list is a list column" Parquet.Table(legacy;
         filter=Parquet.colcmp(==, Parquet.col(:Int32_list), 1))
 end
 
 @testset "pushdown: old parquet-mr decimal statistics stored as bytes" begin
     # parquet-mr 1.8.2 compared FIXED_LEN_BYTE_ARRAY decimals as signed bytes, so its
     # statistics say min 2.00 where the data holds 1.00. They must not prune.
-    corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
     for name in ("fixed_length_decimal.parquet", "fixed_length_decimal_legacy.parquet")
-        path = joinpath(corpus, "data", name)
+        path = corpuspath("data", name)
         hastestdata(path) || continue
         all = Parquet.Table(path).value
         one = filter(value -> value < 2, all)

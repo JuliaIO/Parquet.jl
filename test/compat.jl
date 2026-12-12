@@ -2,8 +2,7 @@ using Tables
 
 @testset "PARQUET-816: old parquet-mr dictionary chunk sizes" begin
     # parquet-mr before 1.2.9 left the dictionary page header out of the chunk size.
-    path = joinpath(get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing")),
-        "data", "nation.dict-malformed.parquet")
+    path = corpuspath("data", "nation.dict-malformed.parquet")
     if hastestdata(path)
         table = Parquet.Table(path)
         @test Tables.rowcount(table) == 25

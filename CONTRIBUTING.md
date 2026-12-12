@@ -41,12 +41,11 @@ definition are documented in [`thrift/README.md`](thrift/README.md).
 
 ## Validation
 
-Run tests with the pinned Apache corpus. An existing checkout can instead be supplied
-through `PARQUET_TESTING_DIR`.
+`Pkg.test()` downloads the pinned Apache test corpus on first use. To reuse a Git
+checkout at `09f3cdbde45302f0f0c689c950e465e98a9df960`, set
+`PARQUET_TESTING_DIR` to its root or place it in `test/parquet-testing`.
 
 ```sh
-git clone https://github.com/apache/parquet-testing test/parquet-testing
-git -C test/parquet-testing checkout 09f3cdbde45302f0f0c689c950e465e98a9df960
 julia --project -e 'using Pkg; Pkg.test()'
 julia --project --check-bounds=yes -e 'using Pkg; Pkg.test()'
 julia thrift/generate.jl --check

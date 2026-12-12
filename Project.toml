@@ -72,6 +72,7 @@ CloudBaseTest = "40fa5d0e-b06b-47c4-9127-3a501b82bf72"
 CloudStore = "3365d9ee-d53b-4a56-812d-5344d5b716d7"
 FilePathsBase = "48062228-2e41-5def-b9a4-89aafe57970f"
 InlineStrings = "842dd82b-1e85-43dc-bf29-5d0ee9dffc48"
+LazyArtifacts = "4af54fe1-eca0-43a8-85a7-787d91b784e3"
 PooledArrays = "2dfb63ee-cc39-5dd5-95bd-886bf059d720"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 SHA = "ea8e919c-243c-51af-8825-aaa63cd721ce"
@@ -81,4 +82,4 @@ TOML = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
 TimeZones = "f269a46b-ccf7-5d73-abea-4c690281aa53"
 
 [targets]
-test = ["ArrowTypes", "CSV", "CategoricalArrays", "CloudBaseTest", "CloudStore", "FilePathsBase", "InlineStrings", "PooledArrays", "Random", "SHA", "SentinelArrays", "Test", "TOML", "TimeZones"]
+test = ["ArrowTypes", "CSV", "CategoricalArrays", "CloudBaseTest", "CloudStore", "FilePathsBase", "InlineStrings", "LazyArtifacts", "PooledArrays", "Random", "SHA", "SentinelArrays", "Test", "TOML", "TimeZones"]

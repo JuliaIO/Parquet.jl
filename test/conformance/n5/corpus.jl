@@ -1,9 +1,6 @@
 using SHA
 using Test
 
-const N5_CORPUS_COMMIT =
-    "09f3cdbde45302f0f0c689c950e465e98a9df960"
-
 const N5_CORPUS_FILES = [
     ("list_columns.parquet",
         "5988ab91b6cb7efa7bf6a77f789b40929212280519be6c9daad56e01d5ceb218"),
@@ -35,20 +32,6 @@ const N5_CORPUS_FILES = [
         "1ce6839f093ebc0699b1e2769ed04036bab40405bacbb5dacdd376dd94c13451"),
 ]
 
-function n5corpusroot()
-    default = normpath(joinpath(@__DIR__, "..", "..", "parquet-testing"))
-    return get(ENV, "PARQUET_TESTING_DIR", default)
-end
-
-function n5corpusrevision(root::String)
-    try
-        return readchomp(`git -C $root rev-parse HEAD`)
-    catch err
-        throw(ErrorException("cannot verify parquet-testing revision at " *
-            "$(repr(root)): $(sprint(showerror, err))"))
-    end
-end
-
 function n5filesha256(path::String)
     return open(path, "r") do input
         return bytes2hex(SHA.sha256(input))
@@ -56,11 +39,9 @@ function n5filesha256(path::String)
 end
 
 @testset "N5 pinned nested corpus" begin
-    root = n5corpusroot()
-    @test isdir(root)
-    @test n5corpusrevision(root) == N5_CORPUS_COMMIT
+    @test isdir(PARQUET_TESTING_DIR)
     for (name, expected) in N5_CORPUS_FILES
-        path = joinpath(root, "data", name)
+        path = corpuspath("data", name)
         @test isfile(path)
         @test n5filesha256(path) == expected
     end

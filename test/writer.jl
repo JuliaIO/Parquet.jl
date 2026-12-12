@@ -508,8 +508,7 @@ end
 end
 
 @testset "a map without values is a list of keys in the ARROW:schema" begin
-    corpus = get(ENV, "PARQUET_TESTING_DIR", joinpath(@__DIR__, "parquet-testing"))
-    source = Parquet.Table(joinpath(corpus, "data", "map_no_value.parquet"))
+    source = Parquet.Table(corpuspath("data", "map_no_value.parquet"))
     bytes = take!(Parquet.write(IOBuffer(), source))
     entry = last(wrmetadata(bytes).key_value_metadata)
     @test entry.key == "ARROW:schema"
