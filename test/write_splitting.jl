@@ -46,15 +46,6 @@ function wsinspect(bytes::Vector{UInt8})
     end
 end
 
-function wsmetadata(bytes::Vector{UInt8})
-    file = Parquet.File(bytes)
-    try
-        return WSTH.decode(copy(file.footer.bytes), WSMD.FileMetaData)
-    finally
-        close(file)
-    end
-end
-
 function wsdatapage(frame)
     type = frame.header.type_
     return type == WSMD.PageType.DATA_PAGE ||
@@ -579,7 +570,7 @@ end
     rows = Int(typemax(Int16)) + 2
     bytes = Parquet._encodefile((value=fill(true, rows),);
         rowgroupsize=1, pagesize=nothing, checksum=false)
-    metadata = wsmetadata(bytes)
+    metadata = Parquet.metadata(bytes)
     @test length(metadata.row_groups) == rows
     @test all(group -> group.ordinal === nothing, metadata.row_groups)
 end
